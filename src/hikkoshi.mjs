@@ -202,10 +202,20 @@ export function critDamp(arr, tauSec, sr = SR) {
 
 /**
  * Column-normalized Transposed Attention kernel over K sparse open-phase slots.
- * Guarantees sum_k outWeights[k] === 1.0 within IEEE-754 precision (< 1e-15).
- * At eps === Infinity, dScale = 1 and outWeights[k] = 1/K (exact v0.1.0 K-Fan).
+ *
+ *   Query  q_k  = landing phase of candidate slot k, in units of the bell width gSpan:
+ *                 p_k = sqrt(g_k) * (0.86 + 0.14 g_k)   (same map the engine uses for `bellU`)
+ *                 -> actual landing phase  phi_k = uPart + gSpan * p_k
+ *   Key    kappa = phase where this parcel wants to exit (same units):
+ *                 -> actual desired phase  kappa_n = uPart + gSpan * kappa
+ *   Score  s_k  = -(p_k - kappa)^2 / eps        (negative squared phase distance = hikkoshi cost)
+ *   Weight a_k  = softmax_k(s_k)                (normalized over destinations => mass conserving)
+ *
+ * Small eps concentrates each parcel near its desired phase (sharper glottal pulse, brighter);
+ * large eps spreads it uniformly. Guarantees |sum_k a_k - 1| < 1e-15.
+ * At eps === Infinity, outWeights[k] = 1/K (exact v0.1.0 K-Fan, bit-identical).
  */
-export function attnTransport(K, gBase, eps, outWeights, outGammas) {
+export function attnTransport(K, gBase, eps, outWeights, outGammas, kappa = 0.5) {
   const invK = 1.0 / K;
   if (!Number.isFinite(eps)) {
     for (let k = 0; k < K; k++) {
@@ -214,18 +224,26 @@ export function attnTransport(K, gBase, eps, outWeights, outGammas) {
     }
     return 0.0;
   }
-  const safeEps = eps > 1e-5 ? eps : 1e-5;
-  // Stratified thermal window: width scales smoothly with temperature eps so K sub-grains never collapse to K=1 shot noise!
-  let z = 0.0;
-  const effTemp = 0.95 + safeEps * 4.0;
+  const invEps = 1.0 / (eps > 1e-5 ? eps : 1e-5);
+  // Pass 1: scores (store in outWeights) and running max for a numerically stable softmax
+  let sMax = -Infinity;
   for (let k = 0; k < K; k++) {
-    const rawG = K === 1 ? gBase : (k + gBase) * invK;
-    outGammas[k] = rawG;
-    const wk = Math.exp(-(rawG * rawG) / effTemp);
-    outWeights[k] = wk;
-    z += wk;
+    const g = K === 1 ? gBase : (k + gBase) * invK;
+    outGammas[k] = g;
+    const q = Math.sqrt(g) * (0.86 + 0.14 * g); // Query: slot landing phase (bell units)
+    const d = q - kappa;                         // phase distance to Key
+    const s = -d * d * invEps;
+    outWeights[k] = s;
+    if (s > sMax) sMax = s;
   }
-  const invZ = 1.0 / (z || 1.0);
+  // Pass 2: exp + normalize over destinations (column normalization)
+  let z = 0.0;
+  for (let k = 0; k < K; k++) {
+    const w = Math.exp(outWeights[k] - sMax);
+    outWeights[k] = w;
+    z += w;
+  }
+  const invZ = 1.0 / z;
   let sumW = 0.0;
   for (let k = 0; k < K; k++) {
     outWeights[k] *= invZ;
@@ -303,6 +321,12 @@ const TSUKINAMI_VDUR = { a: 92, e: 90, i: 82, o: 92, u: 84 };
 
 const VOICELESS_SET = new Set(["k", "s", "sh", "t", "ch", "ts", "h", "f", "p", "Q"]);
 const VOICELESS_LEGACY = new Set(["k", "s", "sh", "t", "ch", "ts", "h", "f", "p"]);
+
+// Aero-mode fricative channel closure. A sibilant channel is roughly an order of magnitude narrower than
+// a close vowel; at 0.935-0.945 (v0.2.0) it was only ~2x narrower than /i/, so Po never built up and the
+// jet stayed slow. Voiced fricatives stay a little wider (voicing needs a transglottal pressure drop).
+const FRIC_SEAL = 0.985;
+const FRIC_SEAL_VOICED = 0.975;
 
 export function normalizeKana(input) {
   if (typeof input !== "string") return "";
@@ -711,11 +735,11 @@ function buildScoreFromMoras(moras, cfg, scoreShift) {
         voRaw[i] = 0.0;
         if (!useAero) fricAmp[i] = 0.92;
         if (c === "sh") {
-          palRaw[i] = useAero ? 0.935 : 0.88;
+          palRaw[i] = useAero ? FRIC_SEAL : 0.88;
           fricPos[i] = 32;
           chiselD[i] = 12; // ~3675 Hz palatal chisel
         } else {
-          tipRaw[i] = useAero ? 0.945 : 0.90;
+          tipRaw[i] = useAero ? FRIC_SEAL : 0.90;
           fricPos[i] = 36;
           chiselD[i] = 7;  // ~6300 Hz alveolar dental obstacle chisel
         }
@@ -725,9 +749,9 @@ function buildScoreFromMoras(moras, cfg, scoreShift) {
       for (let i = i0; i < ce; i++) {
         if (!useAero) { fricAmp[i] = 0.58; phrRaw[i] *= 0.85; }
         if (c === "j") {
-          palRaw[i] = 0.93; fricPos[i] = 32; chiselD[i] = 12;
+          palRaw[i] = useAero ? FRIC_SEAL_VOICED : 0.93; fricPos[i] = 32; chiselD[i] = 12;
         } else {
-          tipRaw[i] = 0.935; fricPos[i] = 36; chiselD[i] = 7;
+          tipRaw[i] = useAero ? FRIC_SEAL_VOICED : 0.935; fricPos[i] = 36; chiselD[i] = 7;
         }
       }
     } else if (c === "ch" || c === "ts") {
@@ -742,9 +766,9 @@ function buildScoreFromMoras(moras, cfg, scoreShift) {
         voRaw[i] = 0.0;
         if (!useAero) fricAmp[i] = 0.98;
         if (c === "ch") {
-          palRaw[i] = useAero ? 0.935 : 0.89; fricPos[i] = 32; chiselD[i] = 12;
+          palRaw[i] = useAero ? FRIC_SEAL : 0.89; fricPos[i] = 32; chiselD[i] = 12;
         } else {
-          tipRaw[i] = useAero ? 0.945 : 0.89; fricPos[i] = 36; chiselD[i] = 7;
+          tipRaw[i] = useAero ? FRIC_SEAL : 0.89; fricPos[i] = 36; chiselD[i] = 7;
         }
       }
     } else if (c === "k" || c === "t" || c === "p") {
@@ -849,9 +873,23 @@ function buildScoreFromMoras(moras, cfg, scoreShift) {
     }
   });
 
+  // Glottal abduction (open glottis) = 1 - voicing, but ONLY inside spoken moras.
+  // Pauses and the 35 ms lung pre-charge lead stay adducted so aspiration never leaks a breath there.
+  const abdRaw = new Float64Array(N);
+  for (const m of timed) {
+    if (m.v === "pau") continue;
+    const a0 = Math.max(0, Math.floor(m.t0 * csr) - pre160), a1 = Math.min(N, Math.floor(m.t1 * csr));
+    for (let i = a0; i < a1; i++) abdRaw[i] = 1.0 - Math.min(1.0, Math.max(0.0, voRaw[i]));
+  }
+  for (const ph of phrases) { // re-close the lead region before each phrase onset
+    const l0 = Math.max(0, Math.floor((ph[0].t0 - 0.035) * csr)), l1 = Math.min(N, Math.floor(ph[0].t0 * csr));
+    for (let i = l0; i < l1; i++) abdRaw[i] = 0.0;
+  }
+
   return {
     N: NFull,
     Nc: N,
+    abd: critDamp(abdRaw, 0.0042, csr),
     f0,
     wV: {
       a: critDamp(wVRaw.a, 0.0105, csr),
@@ -909,7 +947,7 @@ export function synthesize(text, options = {}) {
     }
   }
   const sc = buildScoreFromMoras(moras, cfg, scoreShift);
-  const { N, Nc, f0, wV, tip, pal, vel, velF, lip, nas, phr, vo, sigh, fricAmp, stopMute, envGain, fricPos, chiselD } = sc;
+  const { N, Nc, f0, wV, tip, pal, vel, velF, lip, nas, phr, vo, sigh, fricAmp, stopMute, envGain, fricPos, chiselD, abd } = sc;
   const rawNoise = makeWhiteNoise(N * 2, cfg.seed ?? 2024);
 
   const PIPE_N = 4096;
@@ -1016,6 +1054,8 @@ export function synthesize(text, options = {}) {
   const attnW = new Float64Array(K_FAN);
   const attnG = new Float64Array(K_FAN);
   const epsBase = cfg.eps ?? Infinity;
+  const attnKappa = cfg.kappa ?? 0.5; // Key: desired exit phase inside the bell (0 = bell start, 1 = bell end)
+  const epsCouple = cfg.epsCouple !== false;
   const useAero = cfg.aero !== false;
   const useCarve = cfg.carve !== false;
   const hMode = cfg.hikkoshiMode || "naname";
@@ -1033,7 +1073,20 @@ export function synthesize(text, options = {}) {
   const aOpenHead = 1.0 - Math.exp(-1.0 / (0.0008 * WG_SR));
   let Qo = 0.0; // Oral reservoir air mass
   const Co = 2200.0; // Anatomical oral+pharyngeal compliance (~25 ms aerodynamic charge time)
-  let ucPrev = 0.0, burstLp = 0.0;
+  // Orifice (Bernoulli) discharge: jet velocity vj = sqrt(Po) (area-independent), flow U = area * vj.
+  // kOral is chosen so an open vowel settles near the v0.2.0 equilibrium (Po ~ 0.015).
+  const kOral = cfg.kOral ?? 8.0;
+  const kNasal = cfg.kNasal ?? 6.8;
+  const kTurb = cfg.kTurb ?? 2.4;  // turbulence source gain:  p_T = kTurb * sqrt(Ac) * vj^3  (= U^3 / Ac^2.5, Stevens)
+  const kAsp = cfg.kAsp ?? 1.6;    // glottal aspiration gain: p_asp = kAsp * abduction * U_open * noise
+  const turbKnee = cfg.turbKnee ?? 1.0;  // soft saturation of the turbulence source
+  // Active cavity expansion while voicing (Ohala): pharynx/cheeks enlarge during voiced obstruents,
+  // so the same air mass Qo gives LOWER Po  =>  weaker /b d g/ bursts than /p t k/.
+  // Changes only the charge rate; steady-state vowel Po (inflow = outflow) is unaffected. Mass untouched.
+  const kExpand = cfg.kExpand ?? 2.0;
+  let coEff = Co;
+  // Full-range (0 -> 1 normalized area) opening time of the oral constriction
+  const acRiseMax = 1.0 / (Math.max(1e-4, cfg.acOpenSec ?? 0.025) * WG_SR);
 
   let emEnv = 0.0, carrySm = 0.0;
   let totalIn = 0.0, totalEmerged = 0.0, totalRadiatedDC = 0.0;
@@ -1041,7 +1094,8 @@ export function synthesize(text, options = {}) {
 
   const wantTrace = Boolean(options.trace);
   const traceStep = Math.floor(0.005 * SR); // 5ms trace frames
-  const traces = wantTrace ? { Po: [], Uc: [], Ac: [] } : null;
+  const traces = wantTrace ? { Po: [], Uc: [], Ac: [], Turb: [], Asp: [] } : null;
+  let turbAcc = 0.0, aspAcc = 0.0, turbCnt = 0; // RMS of the actual turbulence / aspiration drive per trace frame
 
   for (let i = 0; i < N; i++) {
     if ((i & (CTRL_STEP - 1)) === 0) {
@@ -1063,9 +1117,12 @@ export function synthesize(text, options = {}) {
       dAVj1 = (fpOut[7] - aVj1) * INV_TICKS;
       dCons = (fpOut[8] - consDeg) * INV_TICKS;
       dAc = (fpOut[9] - acArea) * INV_TICKS;
+      // Articulators open at a finite speed (closing is limited by collision, not slew):
+      // the stored Po escapes through a still-narrow slit for a few ms => a real burst.
+      if (dAc > acRiseMax) dAc = acRiseMax;
     }
 
-    let v, phEnv, sg, f0I, fAmpI, eGainI, fSec, cDel;
+    let v, phEnv, sg, f0I, fAmpI, eGainI, fSec, cDel, abdI = 0.0;
     if (scoreShift === 0) {
       v = vo[i] < 0 ? 0 : (vo[i] > 1 ? 1 : vo[i]);
       phEnv = phr[i] > 0 ? phr[i] : 0;
@@ -1075,6 +1132,7 @@ export function synthesize(text, options = {}) {
       eGainI = 1.0;
       fSec = fricPos[i];
       cDel = chiselD[i];
+      if (useAero) abdI = abd[i] > 0 ? abd[i] : 0;
     } else {
       const ci = i >> scoreShift, ci1 = ci + 1 < Nc ? ci + 1 : ci;
       const cfr = (i & 7) * 0.125;
@@ -1089,14 +1147,17 @@ export function synthesize(text, options = {}) {
       eGainI = useCarve ? (envGain[ci] + (envGain[ci1] - envGain[ci]) * cfr) : 1.0;
       fSec = fricPos[ci];
       cDel = chiselD[ci];
+      if (useAero) { const ab = abd[ci] + (abd[ci1] - abd[ci]) * cfr; abdI = ab > 0 ? ab : 0; }
     }
 
     const epsNow = Number.isFinite(epsBase) ? epsBase * (1.0 + 2.2 * sg) : Infinity;
-    const tempRelax = Number.isFinite(epsNow) ? (1.0 / (1.0 + 0.75 * epsNow)) : 1.0;
+    // epsCouple=false: eps acts ONLY through the QK attention kernel (no side-channel breath/depth hacks)
+    const epsSide = epsCouple && Number.isFinite(epsNow);
+    const tempRelax = epsSide ? (1.0 / (1.0 + 0.75 * epsNow)) : 1.0;
     const depth = Math.max(0, cfg.baseDepth * tempRelax - 0.38 * sg) * Math.sqrt(v);
     const uSpanNow = cfg.uSpan;
     const spanNow = cfg.gSpan;
-    const hStrNow = Number.isFinite(epsNow) && !isExactLegacy ? Math.min(0.92, hStrength / (1.0 + 1.5 * epsNow) + 0.22 / (1.0 + 40.0 * epsNow)) : hStrength;
+    const hStrNow = epsSide && !isExactLegacy ? Math.min(0.92, hStrength / (1.0 + 1.5 * epsNow) + 0.22 / (1.0 + 40.0 * epsNow)) : hStrength;
 
     let sampleAcc = 0.0;
     for (let sub = 0; sub < 2; sub++) {
@@ -1119,7 +1180,7 @@ export function synthesize(text, options = {}) {
       bLp2 = 0.84 * bLp2 + 0.16 * bLp1;
 
       // Oral back-pressure Po = Qo / Co regulates effective transglottal pressure Peff = P_L - Po!
-      const Po = Qo / Co;
+      const Po = Qo / coEff;
       const pEff = useAero ? Math.max(0.0, phEnv - 0.92 * Po) : (phEnv * v);
 
       // Value v_n: in v0.2 aero mode, lung air does NOT multiply by voicing `v` (§3.3)!
@@ -1167,7 +1228,7 @@ export function synthesize(text, options = {}) {
 
       // Head G: QKV Transposed Attention over K sparse open-phase slots
       const gBase = isExactLegacy ? ((step * 0.618033988749895) % 1.0) : ((step * 0.618033988749895) - Math.floor(step * 0.618033988749895));
-      const colErr = attnTransport(K_FAN, gBase, epsNow, attnW, attnG);
+      const colErr = attnTransport(K_FAN, gBase, epsNow, attnW, attnG, attnKappa);
       if (colErr > maxColSumErr) maxColSumErr = colErr;
 
       const uFast = u * (1.42 - 0.42 * u);
@@ -1227,44 +1288,37 @@ export function synthesize(text, options = {}) {
       if (useAero) {
         const glotFlowIn = emerged + openFlow;
         Qo += glotFlowIn;
-        const PoNow = Qo / Co;
-        const sqrtP = Math.sqrt(PoNow + 1e-6);
+        coEff = Co * (1.0 + kExpand * v);
+        const PoNow = Qo / coEff;
+        // Bernoulli: jet velocity depends on pressure only — NOT on constriction area.
+        const vj = Math.sqrt(PoNow > 0.0 ? PoNow : 0.0);
         const acClamped = acArea > 0.0 ? acArea : 0.0;
         const anClamped = velGate > 0.15 ? velGate * 0.45 : (velGate * 0.42 * acClamped); // Velopharyngeal seal during oral stops!
-        // Bernoulli discharge conductances (strictly < 1 so Qo stays non-negative and 100% conserved!)
-        const gOral = Math.min(0.48, 0.26 * acClamped * sqrtP);
-        const gNasal = Math.min(0.36, 0.22 * anClamped * sqrtP);
-        Uc = Qo * gOral;
-        Un = Qo * gNasal;
+        // Orifice discharge: flow = area * velocity (capped so Qo stays non-negative => 100% conserved)
+        Uc = Math.min(0.48 * Qo, kOral * acClamped * vj);
+        Un = Math.min(0.36 * Qo, kNasal * anClamped * vj);
         Qo -= (Uc + Un);
         totalRadiatedDC += (Uc + Un);
 
-        // 1) Natural plosive release impulse (dUc/dt surges within 1-3ms when constriction opens under stored Po!)
-        const dUc = Uc - ucPrev;
-        ucPrev = Uc;
-        burstLp = 0.72 * burstLp + 0.28 * (dUc > 0.0 ? dUc : 0.0);
-
-        // 2) Reynolds turbulence gated strictly by narrow constriction & real flow Uc (Tsukinami: wide vowels/nasals/taps stay silent!)
-        const aEff = acClamped + 0.022;
-        const jetVel = Uc / aEff;
-        const Re = Uc / Math.sqrt(acClamped + 0.004);
-        // Sigmoid onset only when constricted (acClamped < 0.28) and Re > threshold
-        if (acClamped < 0.30) {
-          const reGate = 1.0 / (1.0 + Math.exp(-(Re - 0.85) * 3.2));
+        // Turbulence (Stevens-type dipole source): p_T ∝ U^3 / Ac^2.5 = sqrt(Ac) * vj^3.
+        //  - narrow gate: only a real constriction makes a jet (wide vowels stay silent)
+        //  - Reynolds gate: Re ∝ vj * sqrt(Ac) (velocity × hydraulic diameter)
+        // Plosive bursts emerge on their own: stored Po (high vj) escaping through a still-narrow opening.
+        const narrow = 1.0 / (1.0 + Math.exp((acClamped - 0.22) / 0.035));
+        if (narrow > 0.01) {
+          const sqA = Math.sqrt(acClamped);
+          const Re = vj * sqA;
+          const reGate = 1.0 / (1.0 + Math.exp(-(Re - 0.08) / 0.025));
           // Tsukinami single-stream time-domain chisel: fwd(wn, D) = wn[step] - wn[step - D] + 2-tap arakezuri!
           const prevIdx = step >= cDel ? step - cDel : 0;
           const carved = wn - rawNoise[prevIdx];
           chiselMa1 = 0.46 * carved + 0.54 * chiselMa1;
           chiselMa2 = 0.46 * chiselMa1 + 0.54 * chiselMa2;
-          const rawTurb = 0.00072 * jetVel * jetVel * reGate;
-          const turbAmp = rawTurb / (1.0 + rawTurb / 0.48);
-          aeroTurbDrive = turbAmp * chiselMa2 + Math.min(0.28, burstLp * 1.35) * chiselMa1;
-        } else if (burstLp > 0.002) {
-          const prevIdx = step >= cDel ? step - cDel : 0;
-          const carved = wn - rawNoise[prevIdx];
-          chiselMa1 = 0.5 * carved + 0.5 * chiselMa1;
-          aeroTurbDrive = Math.min(0.26, burstLp * 1.45) * chiselMa1;
+          const rawTurb = kTurb * sqA * vj * vj * vj * narrow * reGate;
+          const turbAmp = rawTurb / (1.0 + rawTurb / turbKnee);
+          aeroTurbDrive = turbAmp * chiselMa2;
         }
+        if (wantTrace) { turbAcc += aeroTurbDrive * aeroTurbDrive; turbCnt++; }
       }
 
       gSm1 += aGlotSm * (emerged - gSm1);
@@ -1273,12 +1327,17 @@ export function synthesize(text, options = {}) {
       gSm4 += aGlotSm * (gSm3 - gSm4);
       const uGlot = nStages === 4 ? gSm4 : (nStages === 2 ? gSm2 : gSm3);
 
-      const whisperScale = Number.isFinite(epsBase) && !isExactLegacy ? (0.4 + Math.min(3.2, epsNow * 4.5)) : 1.0;
-      const epsBreath = Number.isFinite(epsBase) && !isExactLegacy ? Math.min(0.65, epsNow * 0.75) : 0.0;
+      const whisperScale = epsSide && !isExactLegacy ? (0.4 + Math.min(3.2, epsNow * 4.5)) : 1.0;
+      const epsBreath = epsSide && !isExactLegacy ? Math.min(0.65, epsNow * 0.75) : 0.0;
       const whisper = bLp2 * ((0.018 + 0.075 * sg) * whisperScale + epsBreath) * (uGlot + 0.18 * phEnv * (sg + epsBreath) + (useAero ? openFlow * 0.22 * sg : 0.0));
+      // Glottal aspiration: turbulence at an abducted glottis, driven by the REAL open-glottis flow.
+      // During a stop closure Po ~ P_L so openFlow ~ 0 (silent); right after release Po collapses,
+      // openFlow surges and aspiration fills the voiceless gap until voicing resumes (natural VOT).
+      const asp = useAero ? kAsp * abdI * openFlow * bLp2 : 0.0;
+      if (wantTrace) { aspAcc += asp * asp; }
       let pLoad = L[0] * 0.07;
       if (pLoad > 0.45) pLoad = 0.45; else if (pLoad < -0.45) pLoad = -0.45;
-      let srcFlow = (uGlot + whisper) * (1.0 - 0.07 * pLoad);
+      let srcFlow = (uGlot + whisper + asp) * (1.0 - 0.07 * pLoad);
 
       bodyLow += bodyAlpha * (srcFlow - bodyLow);
       srcFlow += cfg.bodyGain * v * bodyLow;
@@ -1390,9 +1449,12 @@ export function synthesize(text, options = {}) {
       sampleAcc += 0.5 * viscLp1;
 
       if (wantTrace && sub === 1 && (i % traceStep) === 0) {
-        traces.Po.push(Qo / Co);
+        traces.Po.push(Qo / coEff);
         traces.Uc.push(Uc);
         traces.Ac.push(acArea);
+        traces.Turb.push(Math.sqrt(turbAcc / Math.max(1, turbCnt)));
+        traces.Asp.push(Math.sqrt(aspAcc / Math.max(1, turbCnt)));
+        turbAcc = 0.0; aspAcc = 0.0; turbCnt = 0;
       }
     }
     out[i] = sampleAcc;
