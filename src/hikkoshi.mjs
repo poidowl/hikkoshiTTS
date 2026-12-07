@@ -34,6 +34,70 @@ export const WG_SR = SR * 2;
 const CTRL_STEP = 32; // 0.72 ms control frame with per-tick linear interpolation
 
 export const PRESETS = {
+  kawaii: {
+    label: "Kawaii Bright Silk (v0.2 三神合体・澄みかわいい本命)",
+    baseF0: 274,
+    fscale: 1.12,
+    smile: 0.76,
+    cute: 1.00,
+    kFan: 10,
+    eps: 0.068,
+    tate: 0.82,
+    tateRoof: 0.96,
+    hikkoshiMode: "naname",
+    aero: true,
+    carve: true,
+    pakupaku: 1.00,
+    baseDepth: 0.935,
+    uSpan: 0.45,
+    gSpan: 0.144,
+    fcGlot: 2320,
+    glotStages: 3,
+    radScale: 3980,
+    cFir: 0.018,
+    wgLoss: 0.99935,
+    pReflCoef: 0.989,
+    baseNasal: 0.0068,
+    bodyGain: 0.55,
+    wallGain: 0.080,
+    fleshAmt: 0.110,
+    viscAlpha: 0.94,
+    wow: 0.14,
+    moraDur: 0.128,
+    endSigh: 0.35,
+  },
+  amae: {
+    label: "Kawaii Whisper Amae (v0.2 三神合体・甘え吐息キュート)",
+    baseF0: 258,
+    fscale: 1.09,
+    smile: 0.62,
+    cute: 0.92,
+    kFan: 10,
+    eps: 0.135,
+    tate: 0.76,
+    tateRoof: 0.98,
+    hikkoshiMode: "naname",
+    aero: true,
+    carve: true,
+    pakupaku: 0.90,
+    baseDepth: 0.920,
+    uSpan: 0.43,
+    gSpan: 0.158,
+    fcGlot: 2120,
+    glotStages: 3,
+    radScale: 3950,
+    cFir: 0.019,
+    wgLoss: 0.9994,
+    pReflCoef: 0.990,
+    baseNasal: 0.0085,
+    bodyGain: 0.60,
+    wallGain: 0.084,
+    fleshAmt: 0.114,
+    viscAlpha: 0.93,
+    wow: 0.17,
+    moraDur: 0.134,
+    endSigh: 0.48,
+  },
   showa0: {
     label: "Showa Girl Sanshin (v0.2 三神合体・昭和ガール本命)",
     baseF0: 238,
@@ -44,6 +108,7 @@ export const PRESETS = {
     hikkoshiMode: "naname",
     aero: true,
     carve: true,
+    pakupaku: 0.90,
     baseDepth: 0.932,
     uSpan: 0.44,
     gSpan: 0.135,
@@ -72,6 +137,7 @@ export const PRESETS = {
     hikkoshiMode: "naname",
     aero: true,
     carve: true,
+    pakupaku: 1.00,
     baseDepth: 0.938,
     uSpan: 0.45,
     gSpan: 0.125,
@@ -100,6 +166,7 @@ export const PRESETS = {
     hikkoshiMode: "naname",
     aero: true,
     carve: true,
+    pakupaku: 0.96,
     baseDepth: 0.944,
     uSpan: 0.46,
     gSpan: 0.118,
@@ -128,6 +195,7 @@ export const PRESETS = {
     hikkoshiMode: "naname",
     aero: true,
     carve: true,
+    pakupaku: 0.25,
     baseDepth: 0.860,
     uSpan: 0.34,
     gSpan: 0.260,
@@ -155,6 +223,7 @@ export const PRESETS = {
     hikkoshiMode: "yoko",
     aero: false,
     carve: false,
+    pakupaku: 0.0,
     baseDepth: 0.935,
     uSpan: 0.45,
     gSpan: 0.115,
@@ -354,12 +423,20 @@ export function parseKanaToMoras(rawText, baseMoraDur = 0.138, options = {}) {
     }
     const ch = text[i];
     if (ch === "。" || ch === "！" || ch === "？" || ch === "." || ch === "!" || ch === "?" || ch === "\n") {
+      const isQ = ch === "？" || ch === "?";
+      const isE = ch === "！" || ch === "!";
       if (moras.length > 0 && moras[moras.length - 1].v !== "pau") {
-        moras.push({ c: "", v: "pau", dur: 0.26, qMark: ch === "？" || ch === "?" });
+        if (isQ && (options.cute ?? 0) > 0) moras[moras.length - 1].qRise = true;
+        if (isE && (options.cute ?? 0) > 0) moras[moras.length - 1].eRise = true;
+        moras.push({ c: "", v: "pau", dur: (options.cute ?? 0) > 0 ? 0.23 : 0.26, qMark: isQ, eMark: isE });
+      } else if (moras.length > 0 && moras[moras.length - 1].v === "pau") {
+        if (isQ) moras[moras.length - 1].qMark = true;
+        if (isE) moras[moras.length - 1].eMark = true;
       }
     } else if (ch === "、" || ch === "," || ch === " " || ch === "　" || ch === "・") {
       if (moras.length > 0 && moras[moras.length - 1].v !== "pau") {
-        moras.push({ c: "", v: "pau", dur: 0.16 });
+        if ((options.cute ?? 0) > 0) moras[moras.length - 1].commaEnd = true;
+        moras.push({ c: "", v: "pau", dur: (options.cute ?? 0) > 0 ? 0.145 : 0.16 });
       }
     } else if (ch === "ー" || ch === "〜" || ch === "~") {
       moras.push({ c: "", v: lastV, pal: false, dur: baseMoraDur * 0.92, long: true });
@@ -381,9 +458,11 @@ export function parseKanaToMoras(rawText, baseMoraDur = 0.138, options = {}) {
     }
   }
 
+  const cuteAmt = Math.max(0.0, Math.min(1.5, options.cute ?? 0.0));
   while (moras.length > 0 && moras[moras.length - 1].v === "pau") {
     const popped = moras.pop();
     if (popped.qMark && moras.length > 0) moras[moras.length - 1].qRise = true;
+    if (cuteAmt > 0 && popped.eMark && moras.length > 0) moras[moras.length - 1].eRise = true;
   }
 
   const vlSet = useCarve ? VOICELESS_SET : VOICELESS_LEGACY;
@@ -420,7 +499,7 @@ export function parseKanaToMoras(rawText, baseMoraDur = 0.138, options = {}) {
     const isPhraseEnd = !nxt || nxt.v === "pau";
     if (isPhraseEnd && m.v !== "pau") {
       m.phraseEnd = true;
-      m.dur *= 1.16;
+      m.dur *= 1.16 + 0.25 * cuteAmt; // Tsukinami STK Exp 7/9: ~1.41x sweet phrase-final vowel stretch!
       if (m.c === "s" && m.v === "u" && idx >= 1 && (moras[idx - 1].c === "d" || moras[idx - 1].c === "m")) {
         m.softDevoice = true;
       }
@@ -432,7 +511,32 @@ export function parseKanaToMoras(rawText, baseMoraDur = 0.138, options = {}) {
       !(idx > 0 && moras[idx - 1].devoiced)
     ) {
       m.devoiced = true;
-      if (useCarve) m.dur = Math.min(m.dur, baseMoraDur * 0.82);
+      if (useCarve) m.dur = Math.min(m.dur, baseMoraDur * (0.82 - 0.04 * cuteAmt));
+    }
+  }
+
+  // Tsukinami STK Exp 7/9: Mora-duration kankyu (bouncy 1st->2nd mora launch & content-vowel contrast)
+  if (cuteAmt > 0.0) {
+    let pStart = 0;
+    while (pStart < moras.length) {
+      if (moras[pStart].v === "pau") { pStart++; continue; }
+      let pEnd = pStart;
+      while (pEnd < moras.length && moras[pEnd].v !== "pau") pEnd++;
+      const pLen = pEnd - pStart;
+      for (let k = 0; k < pLen; k++) {
+        const mk = moras[pStart + k];
+        if (mk.phraseEnd || mk.devoiced || mk.c === "Q") continue;
+        if (k === 0 && pLen >= 2) {
+          mk.dur *= 1.0 - 0.11 * cuteAmt; // Crisp springboard 1st mora
+        } else if (k === 1 && pLen >= 3) {
+          mk.dur *= 1.0 + 0.16 * cuteAmt; // Expressive 2nd-mora pitch peak hold
+        } else if (mk.pal || mk.long || mk.v === "a" || mk.v === "o") {
+          mk.dur *= 1.0 + 0.06 * cuteAmt;
+        } else if (mk.v === "i" || mk.v === "u") {
+          mk.dur *= 1.0 - 0.07 * cuteAmt;
+        }
+      }
+      pStart = pEnd + 1;
     }
   }
 
@@ -487,12 +591,19 @@ const G_VELF_WIN = new Float64Array(M); // Tsukinami front-velar locus (ki, ke, 
 const G_PAL_WIN = new Float64Array(M);
 const G_TIP_WIN = new Float64Array(M);
 const G_LIP_WIN = new Float64Array(M);
+const JAW_WIN = new Float64Array(M); // Pakupaku jaw-closing profile (de-yawns pharynx & narrows oral channel/lips)
 for (let j = 0; j < M; j++) {
   G_VEL_WIN[j] = Math.exp(-Math.pow((j - 22.5) / 2.1, 2));
   G_VELF_WIN[j] = Math.exp(-Math.pow((j - 26.2) / 2.0, 2));
   G_PAL_WIN[j] = Math.exp(-Math.pow((j - 29.5) / 2.3, 2));
   G_TIP_WIN[j] = Math.exp(-Math.pow((j - 35.0) / 1.4, 2));
   G_LIP_WIN[j] = j >= 36 ? Math.pow((j - 35) / 4.0, 0.75) : 0.0;
+  if (j >= 6 && j < 18) {
+    JAW_WIN[j] = 0.22 * Math.sin(((j - 6) / 12.0) * Math.PI); // De-yawns wide pharyngeal balloon during consonants
+  } else if (j >= 18) {
+    const u = (j - 18) / (M - 19);
+    JAW_WIN[j] = 0.24 + 0.48 * Math.pow(u, 0.85); // Raises lower jaw & teeth/lips globally (up to 72% narrower oral nozzle)
+  }
 }
 
 // =========================================================================
@@ -524,35 +635,92 @@ function buildScoreFromMoras(moras, cfg, scoreShift) {
   }
   if (curPhrase.length > 0) phrases.push(curPhrase);
 
+  const cuteAmt = Math.max(0.0, Math.min(1.5, cfg.cute ?? 0.0));
   const phRaw = new Float64Array(N);
   const acBox = new Float64Array(N);
   phrases.forEach((ph, pIdx) => {
     const pStart = Math.max(0, ph[0].t0 - 0.04);
     const pEnd = pIdx + 1 < phrases.length ? phrases[pIdx + 1][0].t0 - 0.04 : NFull / SR;
     const i0 = Math.floor(pStart * csr), i1 = Math.min(N, Math.floor(pEnd * csr));
-    const ampP = pIdx === 0 ? 0.10 : 0.085;
+    const ampP = (pIdx === 0 ? 0.10 : 0.085) + 0.015 * cuteAmt;
     for (let i = i0; i < i1; i++) {
       const dt = (i - i0) / csr;
       phRaw[i] += ampP * (2.8 * dt * Math.exp(1.0 - 2.8 * dt));
     }
-    if (ph.length >= 2) {
-      const acStart = ph[1].t0;
-      const acEndIdx = ph.length >= 4 ? Math.min(ph.length - 2, 3) : ph.length - 1;
-      const acEnd = ph[acEndIdx].t1;
-      for (let i = Math.floor(acStart * csr); i < Math.min(N, Math.floor(acEnd * csr)); i++) acBox[i] += 0.11;
-    } else if (ph.length === 1) {
-      for (let i = Math.floor(ph[0].t0 * csr); i < Math.min(N, Math.floor(ph[0].t1 * csr)); i++) acBox[i] += 0.08;
+    if (cuteAmt <= 0.0) {
+      if (ph.length >= 2) {
+        const acStart = ph[1].t0;
+        const acEndIdx = ph.length >= 4 ? Math.min(ph.length - 2, 3) : ph.length - 1;
+        const acEnd = ph[acEndIdx].t1;
+        for (let i = Math.floor(acStart * csr); i < Math.min(N, Math.floor(acEnd * csr)); i++) acBox[i] += 0.11;
+      } else if (ph.length === 1) {
+        for (let i = Math.floor(ph[0].t0 * csr); i < Math.min(N, Math.floor(ph[0].t1 * csr)); i++) acBox[i] += 0.08;
+      }
+    } else {
+      // Tsukinami STK Exp 7/9 Kawaii Prosody: ~5.6st 1st->2nd mora jump + 8-10st melodic contour + tail inflection
+      const L = ph.length;
+      if (L === 1) {
+        const m0 = ph[0];
+        const s0 = Math.floor(m0.t0 * csr), s1 = Math.min(N, Math.floor(m0.t1 * csr));
+        for (let i = s0; i < s1; i++) {
+          const u = (i - s0) / Math.max(1, s1 - s0);
+          acBox[i] += 0.08 + cuteAmt * (0.20 * Math.sin(Math.PI * Math.min(1.0, u * 1.15)));
+        }
+      } else {
+        // 1st mora springboard dip (-1.9 st) curving into 2nd mora hop
+        const m0 = ph[0];
+        const m0s = Math.floor(m0.t0 * csr), m0e = Math.min(N, Math.floor(m0.t1 * csr));
+        for (let i = m0s; i < m0e; i++) {
+          const u = (i - m0s) / Math.max(1, m0e - m0s);
+          acBox[i] -= 0.175 * cuteAmt * (1.0 - 0.60 * u * u);
+        }
+        // 2nd mora & phrase body arch (+5.6 st jump, undulating crest on longer clauses)
+        const peakAmp = 0.11 + 0.165 * cuteAmt;
+        const bodyEnd = L >= 3 ? L - 1 : L;
+        for (let k = 1; k < bodyEnd; k++) {
+          const mk = ph[k];
+          const ks = Math.floor(mk.t0 * csr), ke = Math.min(N, Math.floor(mk.t1 * csr));
+          let wMora = 1.0;
+          if (k === 1) wMora = 1.0;
+          else if (k === 2) wMora = L >= 5 ? 0.84 : 0.92;
+          else if (L >= 5 && k === L - 2) wMora = 0.78; // Secondary bright accent crest before cadence
+          else wMora = Math.max(0.18, 0.72 - 0.18 * (k - 2));
+          if (mk.pal || mk.long) wMora = Math.min(1.08, wMora + 0.12);
+          for (let i = ks; i < ke; i++) acBox[i] += peakAmp * wMora;
+        }
+        // Final mora cadence + sweet tail inflection (comma continuation lilt / ! hop / 。 warm settle)
+        const lastM = ph[L - 1];
+        const ls = Math.floor(lastM.t0 * csr), le = Math.min(N, Math.floor(lastM.t1 * csr));
+        for (let i = ls; i < le; i++) {
+          const u = (i - ls) / Math.max(1, le - ls);
+          if (L === 2) {
+            // 2-mora word ("えへ", "ほら", "ねえ"): hop high on 2nd mora then curve!
+            acBox[i] += peakAmp * (1.0 - 0.45 * u);
+          } else {
+            const cadDepth = (lastM.commaEnd || lastM.eRise || lastM.qRise) ? 0.12 : 0.23;
+            acBox[i] -= cadDepth * cuteAmt * Math.min(1.0, u * 1.35);
+          }
+          if (lastM.eRise && !lastM.qRise) {
+            // Energetic "！" cute bounce
+            acBox[i] += 0.25 * cuteAmt * Math.sin(Math.PI * Math.pow(u, 0.75) * 0.88);
+          } else if (lastM.commaEnd && !lastM.qRise) {
+            // Cute Japanese comma continuation lilt ("わたし⤴、", "にほんご⤴、")
+            if (u > 0.42) acBox[i] += 0.13 * cuteAmt * ((u - 0.42) / 0.58);
+          }
+        }
+      }
     }
     const lastM = ph[ph.length - 1];
     if (lastM.qRise) {
-      const qi0 = Math.floor((lastM.t0 + 0.35 * lastM.dur) * csr);
+      const qi0 = Math.floor((lastM.t0 + (cuteAmt > 0 ? 0.25 : 0.35) * lastM.dur) * csr);
       const qi1 = Math.min(N, Math.floor(lastM.t1 * csr));
-      for (let i = qi0; i < qi1; i++) acBox[i] += 0.20 * ((i - qi0) / Math.max(1, qi1 - qi0));
+      const qAmp = 0.20 + 0.17 * cuteAmt;
+      for (let i = qi0; i < qi1; i++) acBox[i] += qAmp * ((i - qi0) / Math.max(1, qi1 - qi0));
     }
   });
 
   const phCurve = critDamp(phRaw, 0.030, csr);
-  const acCurve = critDamp(acBox, 0.034, csr);
+  const acCurve = critDamp(acBox, 0.034 - 0.009 * Math.min(1.0, cuteAmt), csr);
   const f0 = new Float64Array(N);
   for (let i = 0; i < N; i++) f0[i] = cfg.baseF0 * Math.exp(phCurve[i] + acCurve[i]);
   if (Array.isArray(cfg.notes) && cfg.notes.length > 0) {
@@ -629,6 +797,7 @@ function buildScoreFromMoras(moras, cfg, scoreShift) {
   const chiselD = new Int32Array(N).fill(10); // Tsukinami fwd(x, D) chisel delay at 88.2 kHz
   const envGainRaw = new Float64Array(N).fill(1.0); // Tsukinami rdl / tail dips
   const stopMuteRaw = new Float64Array(N);
+  const jawRaw = new Float64Array(N); // 0 = jaw wide open (/a/), 1 = jaw closed (consonant bite)
 
   const lungScale = cfg.lungScale ?? 1.0;
 
@@ -657,6 +826,12 @@ function buildScoreFromMoras(moras, cfg, scoreShift) {
     curV = m.v;
     const c = m.c;
     const isFrontV = curV === "i" || curV === "e" || Boolean(m.pal);
+    const vJaw = curV === "a" ? 0.0 : (curV === "o" || curV === "e" ? 0.10 : 0.24);
+    const cJaw = (c === "s" || c === "sh" || c === "ts" || c === "ch" || c === "z" || c === "j") ? 0.96
+      : (c === "p" || c === "b" || c === "m" || c === "f" || c === "Q") ? 0.90
+      : (c === "t" || c === "d" || c === "n" || c === "r") ? 0.82
+      : (c === "k" || c === "g" || c === "N") ? 0.66
+      : (c === "y" || c === "w" || c === "h") ? 0.42 : vJaw;
     // Tsukinami fric_hold: during voiceless consonants, hold vowel cavity steady before voicing starts (no "swa" glide!)
     const cEndSample = useCarve && m.cDur ? Math.min(i1 - 1, i0 + Math.floor(m.cDur * csr)) : i0;
 
@@ -668,6 +843,7 @@ function buildScoreFromMoras(moras, cfg, scoreShift) {
         wVRaw[v][i] = v === curV ? (1.0 - palGlide) : (v === "i" ? palGlide : 0.0);
       }
       phrRaw[i] = (1.02 - 0.06 * u * u) * lungScale;
+      jawRaw[i] = vJaw;
       voRaw[i] = m.devoiced ? 0.0 : 1.0;
       if (m.devoiced) {
         sighRaw[i] = 0.75;
@@ -681,8 +857,13 @@ function buildScoreFromMoras(moras, cfg, scoreShift) {
       }
     }
 
+    if (c !== "" && c !== "Q" && c !== "N") {
+      const jEnd = c === "r" ? Math.min(i1, i0 + Math.floor(0.026 * csr)) : (useCarve && m.cDur ? cEndSample : Math.min(i1, i0 + Math.floor(0.048 * csr)));
+      for (let i = Math.max(0, i0 - pre120); i < jEnd; i++) jawRaw[i] = Math.max(jawRaw[i], cJaw);
+    }
     if (c === "Q") {
       for (let i = i0; i < i1; i++) {
+        jawRaw[i] = cJaw;
         voRaw[i] = 0.0;
         // In v0.2 aero mode, subglottal pressure pushes air into closed Oral Reservoir Qo so Po builds up naturally (T4)!
         phrRaw[i] = useAero ? 0.78 * lungScale : 0.06;
@@ -699,6 +880,7 @@ function buildScoreFromMoras(moras, cfg, scoreShift) {
       }
     } else if (c === "N") {
       for (let i = i0; i < i1; i++) {
+        jawRaw[i] = cJaw;
         if (m.nPlace === "lip") lipRaw[i] = 0.996;
         else if (m.nPlace === "tip") tipRaw[i] = 0.996;
         else velRaw[i] = 0.94;
@@ -872,6 +1054,7 @@ function buildScoreFromMoras(moras, cfg, scoreShift) {
     fricAmp: critDamp(fricAmp, 0.0030, csr),
     stopMute: critDamp(stopMuteRaw, 0.0028, csr),
     envGain: critDamp(envGainRaw, 0.0045, csr),
+    jaw: critDamp(jawRaw, 0.0085, csr),
     fricPos,
     chiselD,
   };
@@ -884,7 +1067,8 @@ export function synthesize(text, options = {}) {
   const presetKey = options.compat === "v0.1" ? "legacy_v01" : (options.preset && PRESETS[options.preset] ? options.preset : "fullrange");
   const cfg = { ...PRESETS[presetKey], ...options };
   if (options.compat === "v0.1") {
-    cfg.eps = Infinity; cfg.tate = 0.0; cfg.hikkoshiMode = "yoko"; cfg.aero = false; cfg.carve = false;
+    cfg.eps = Infinity; cfg.tate = 0.0; cfg.hikkoshiMode = "yoko"; cfg.aero = false; cfg.carve = false; cfg.pakupaku = 0.0;
+    cfg.fscale = 1.0; cfg.smile = 0.0; cfg.cute = 0.0;
   }
   if (options.pitchScale) cfg.baseF0 *= options.pitchScale;
   const speedScale = options.speed ? Math.max(0.4, Math.min(2.5, options.speed)) : 1.0;
@@ -893,7 +1077,7 @@ export function synthesize(text, options = {}) {
   const isExactLegacy = !Number.isFinite(cfg.eps) && !(cfg.tate > 0) && cfg.aero === false && cfg.carve === false;
   const scoreShift = isExactLegacy ? 0 : 3; // 8x control-rate acceleration in v0.2, full-rate in v0.1 bit-exact mode
 
-  const moras = parseKanaToMoras(text, moraDur, { carve: cfg.carve !== false });
+  const moras = parseKanaToMoras(text, moraDur, { carve: cfg.carve !== false, cute: isExactLegacy ? 0.0 : (cfg.cute ?? 0.0) });
   if (moras.length === 0) {
     throw new Error("No pronounceable Japanese kana found in input text.");
   }
@@ -909,7 +1093,9 @@ export function synthesize(text, options = {}) {
     }
   }
   const sc = buildScoreFromMoras(moras, cfg, scoreShift);
-  const { N, Nc, f0, wV, tip, pal, vel, velF, lip, nas, phr, vo, sigh, fricAmp, stopMute, envGain, fricPos, chiselD } = sc;
+  const { N, Nc, f0, wV, tip, pal, vel, velF, lip, nas, phr, vo, sigh, fricAmp, stopMute, envGain, jaw, fricPos, chiselD } = sc;
+  // In singing mode (`notes`), default pakupaku softens slightly (0.48) to preserve bel-canto yawn resonance unless explicitly set
+  const pakuAmt = options.pakupaku !== undefined ? cfg.pakupaku : (Array.isArray(cfg.notes) && cfg.notes.length > 0 ? Math.min(cfg.pakupaku ?? 0.9, 0.48) : (cfg.pakupaku ?? 0.90));
   const rawNoise = makeWhiteNoise(N * 2, cfg.seed ?? 2024);
 
   const PIPE_N = 4096;
@@ -921,15 +1107,62 @@ export function synthesize(text, options = {}) {
   const nStages = cfg.glotStages ?? 3;
   let gSm1 = 0.0, gSm2 = 0.0, gSm3 = 0.0, gSm4 = 0.0;
 
+  // Physical Vocal Tract Length Scaling (`fscale`: 1.00 -> M=40 [15.9cm], 1.12 -> M=36 [14.3cm], 1.15 -> M=35 [13.9cm])
+  // & Smile Lip-Corner Flare (`smile`: retracts lip horn & slims lower pharynx for genuine cute brightness without pitch-shift DSP!)
+  const fscale = isExactLegacy ? 1.0 : Math.max(0.86, Math.min(1.30, cfg.fscale ?? 1.0));
+  const smileAmt = isExactLegacy ? 0.0 : Math.max(0.0, Math.min(1.25, cfg.smile ?? 0.0));
+  const Meff = fscale === 1.0 ? M : Math.max(30, Math.min(46, Math.round(M / fscale)));
+  const resTrim = fscale / (M / Meff) - 1.0; // Smooth sub-section residual lip-horn trim
+  const pirJ = Meff === M ? PIR_J : Math.max(4, Math.round((PIR_J * Meff) / M));
+  const velJ = Meff === M ? VEL_J : Math.max(pirJ + 4, Math.round((VEL_J * Meff) / M));
+  const wallJ = Meff === M ? 9 : Math.max(pirJ + 1, Math.round((9 * Meff) / M));
+  const fleshJ1 = Meff === M ? 11 : Math.max(pirJ + 2, Math.round((11 * Meff) / M));
+  const fleshJ2 = Meff === M ? 24 : Math.min(Meff - 4, Math.max(velJ + 2, Math.round((24 * Meff) / M)));
+  const oralStartJ = Meff === M ? 18 : Math.min(Meff - 3, velJ + 1);
+  const pirLen = Meff === M ? 9 : Math.max(6, Math.round((9 * Meff) / M));
+
+  let logV = LOG_VOWELS;
+  let gVel = G_VEL_WIN, gVelF = G_VELF_WIN, gPal = G_PAL_WIN, gTip = G_TIP_WIN, gLip = G_LIP_WIN, jawW = JAW_WIN;
+  if (Meff !== M) {
+    const resample = (arr) => {
+      const dst = new Float64Array(Meff);
+      for (let j = 0; j < Meff; j++) {
+        const pos = (j / (Meff - 1)) * (M - 1);
+        const i0 = pos | 0, i1 = i0 + 1 < M ? i0 + 1 : M - 1, fr = pos - i0;
+        dst[j] = arr[i0] * (1.0 - fr) + arr[i1] * fr;
+      }
+      return dst;
+    };
+    logV = {
+      a: resample(LOG_VOWELS.a), i: resample(LOG_VOWELS.i), u: resample(LOG_VOWELS.u),
+      e: resample(LOG_VOWELS.e), o: resample(LOG_VOWELS.o),
+    };
+    gVel = resample(G_VEL_WIN); gVelF = resample(G_VELF_WIN); gPal = resample(G_PAL_WIN);
+    gTip = resample(G_TIP_WIN); gLip = resample(G_LIP_WIN); jawW = resample(JAW_WIN);
+  }
+  const smilePhar = new Float64Array(Meff);
+  const smileLip = new Float64Array(Meff);
+  if (smileAmt > 0.0 || Math.abs(resTrim) > 1e-4) {
+    for (let j = 0; j < Meff; j++) {
+      const u = j / (Meff - 1);
+      if (u >= 0.14 && u <= 0.44) {
+        smilePhar[j] = 0.20 * Math.sin(((u - 0.14) / 0.30) * Math.PI); // Slims deep yawn pharynx
+      }
+      if (u >= 0.68) {
+        smileLip[j] = Math.pow((u - 0.68) / 0.32, 0.85); // Retracted smiling lip-corner flare
+      }
+    }
+  }
+
   const SUB_M = 14;
   let subR = new Float64Array(SUB_M), subL = new Float64Array(SUB_M);
   let subRn = new Float64Array(SUB_M), subLn = new Float64Array(SUB_M);
-  let R = new Float64Array(M), L = new Float64Array(M);
-  let Rn = new Float64Array(M), Ln = new Float64Array(M);
-  const prevR = new Float64Array(M - 1), prevL = new Float64Array(M - 1);
+  let R = new Float64Array(Meff), L = new Float64Array(Meff);
+  let Rn = new Float64Array(Meff), Ln = new Float64Array(Meff);
+  const prevR = new Float64Array(Meff - 1), prevL = new Float64Array(Meff - 1);
   let nR = new Float64Array(MN), nL = new Float64Array(MN);
   let nRn = new Float64Array(MN), nLn = new Float64Array(MN);
-  const sinRing = new Float64Array(19), pirRing = new Float64Array(9);
+  const sinRing = new Float64Array(19), pirRing = new Float64Array(pirLen);
   let sinIdx = 0, pirIdx = 0;
 
   const gz0 = makeAllpassWg(480, 0.65), gz1 = makeAllpassWg(1750, 0.65), gz2 = makeAllpassWg(3600, 0.65);
@@ -940,10 +1173,10 @@ export function synthesize(text, options = {}) {
   let g1x1 = 0, g1x2 = 0, g1y1 = 0, g1y2 = 0;
   let g2x1 = 0, g2x2 = 0, g2y1 = 0, g2y2 = 0;
 
-  const tmpA = new Float64Array(M);
-  const kCur = new Float64Array(M - 1), kNext = new Float64Array(M - 1), dkRef = new Float64Array(M - 1);
+  const tmpA = new Float64Array(Meff);
+  const kCur = new Float64Array(Meff - 1), kNext = new Float64Array(Meff - 1), dkRef = new Float64Array(Meff - 1);
   const INV_TICKS = 1.0 / (CTRL_STEP * 2);
-  const fpOut = new Float64Array(10);
+  const fpOut = new Float64Array(11);
 
   const evalFrame = (fullIdx, kOut) => {
     const idx = scoreShift === 0 ? fullIdx : Math.min(Nc - 1, fullIdx >> scoreShift);
@@ -954,30 +1187,38 @@ export function synthesize(text, options = {}) {
     const pc = Math.min(0.9995, Math.max(0, pal[idx]));
     const tc = Math.min(0.9995, Math.max(0, tip[idx]));
     const lc = Math.min(0.9995, Math.max(0, lip[idx]));
+    const jw = pakuAmt > 0 ? Math.min(0.98, Math.max(0, jaw[idx] * pakuAmt)) : 0.0;
     const vPos = Math.max(cfg.baseNasal, nas[idx]);
+    // Keep /o/ and /u/ rounded while smiling brightly on /a, i, e/!
+    const roundness = (wo + 0.65 * wu) * invW;
+    const smileEff = smileAmt * (1.0 - 0.50 * roundness) * (1.0 - lc);
 
     let minOralA = 99.0;
-    for (let j = 0; j < M; j++) {
+    for (let j = 0; j < Meff; j++) {
       const la = (
-        wa * LOG_VOWELS.a[j] + wi * LOG_VOWELS.i[j] + wu * LOG_VOWELS.u[j] +
-        we * LOG_VOWELS.e[j] + wo * LOG_VOWELS.o[j]
+        wa * logV.a[j] + wi * logV.i[j] + wu * logV.u[j] +
+        we * logV.e[j] + wo * logV.o[j]
       ) * invW;
       let aj = Math.exp(la);
-      if (vc > 0.001) aj *= 1.0 - vc * G_VEL_WIN[j];
-      if (vfc > 0.001) aj *= 1.0 - vfc * G_VELF_WIN[j];
-      if (pc > 0.001) aj *= 1.0 - pc * G_PAL_WIN[j];
-      if (tc > 0.001) aj *= 1.0 - tc * G_TIP_WIN[j];
-      if (lc > 0.001) aj *= 1.0 - lc * G_LIP_WIN[j];
+      if (smileAmt > 0.0 || Math.abs(resTrim) > 1e-4) {
+        aj *= (1.0 - smileAmt * smilePhar[j]) * (1.0 + (0.52 * smileEff + 1.8 * resTrim) * smileLip[j]);
+      }
+      if (vc > 0.001) aj *= 1.0 - vc * gVel[j];
+      if (vfc > 0.001) aj *= 1.0 - vfc * gVelF[j];
+      if (pc > 0.001) aj *= 1.0 - pc * gPal[j];
+      if (tc > 0.001) aj *= 1.0 - tc * gTip[j];
+      if (lc > 0.001) aj *= 1.0 - lc * gLip[j];
+      if (jw > 0.001) aj *= 1.0 - jw * jawW[j];
       const clamped = aj > 0.002 ? aj : 0.002;
       tmpA[j] = clamped;
-      if (j >= 18 && clamped < minOralA) minOralA = clamped;
+      if (j >= oralStartJ && clamped < minOralA) minOralA = clamped;
     }
     const flap = Math.min(0.75, vPos * 0.35);
-    tmpA[VEL_J + 1] = Math.max(0.14, tmpA[VEL_J + 1] * (1.0 - flap));
-    tmpA[VEL_J + 2] = Math.max(0.18, tmpA[VEL_J + 2] * (1.0 - 0.5 * flap));
+    tmpA[velJ + 1] = Math.max(0.14, tmpA[velJ + 1] * (1.0 - flap));
+    tmpA[velJ + 2] = Math.max(0.18, tmpA[velJ + 2] * (1.0 - 0.5 * flap));
 
-    for (let j = 0; j < M - 1; j++) kOut[j] = (tmpA[j] - tmpA[j + 1]) / (tmpA[j] + tmpA[j + 1]);
-    const lipA = Math.max(0.004, tmpA[M - 1]);
+    for (let j = 0; j < Meff - 1; j++) kOut[j] = (tmpA[j] - tmpA[j + 1]) / (tmpA[j] + tmpA[j + 1]);
+    const lipA = Math.max(0.004, tmpA[Meff - 1]);
     const mute = Math.min(0.992, Math.max(0.0, stopMute[idx]));
     const rLip = Math.max(0.38, Math.sqrt(lipA / Math.PI));
 
@@ -985,19 +1226,20 @@ export function synthesize(text, options = {}) {
     const acNorm = Math.max(0.0, Math.min(1.0, ((minOralA - 0.002) / 1.4) * (1.0 - mute)));
 
     fpOut[0] = Math.sqrt(lipA / 3.0) * (1.0 - Math.min(0.96, mute));
-    fpOut[1] = Math.exp((-2.0 * Math.PI * Math.min(4600.0, cfg.radScale / rLip)) / WG_SR);
+    fpOut[1] = Math.exp((-2.0 * Math.PI * Math.min(4800.0, cfg.radScale / rLip)) / WG_SR);
     fpOut[2] = vPos;
     fpOut[3] = Math.min(1.0, vPos / 0.22);
-    fpOut[4] = tmpA[PIR_J]; fpOut[5] = tmpA[PIR_J + 1]; fpOut[6] = tmpA[VEL_J]; fpOut[7] = tmpA[VEL_J + 1];
+    fpOut[4] = tmpA[pirJ]; fpOut[5] = tmpA[pirJ + 1]; fpOut[6] = tmpA[velJ]; fpOut[7] = tmpA[velJ + 1];
     fpOut[8] = Math.max(vc, vfc, pc, tc, lc, mute);
     fpOut[9] = acNorm;
+    fpOut[10] = jw;
     return fpOut;
   };
 
   evalFrame(0, kCur);
   let lipGain = fpOut[0], aRad = fpOut[1], velPos = fpOut[2], velGate = fpOut[3];
-  let aPj = fpOut[4], aPj1 = fpOut[5], aVj = fpOut[6], aVj1 = fpOut[7], consDeg = fpOut[8], acArea = fpOut[9];
-  let dLip = 0, dRad = 0, dVp = 0, dVg = 0, dAPj = 0, dAPj1 = 0, dAVj = 0, dAVj1 = 0, dCons = 0, dAc = 0;
+  let aPj = fpOut[4], aPj1 = fpOut[5], aVj = fpOut[6], aVj1 = fpOut[7], consDeg = fpOut[8], acArea = fpOut[9], jawCur = fpOut[10];
+  let dLip = 0, dRad = 0, dVp = 0, dVg = 0, dAPj = 0, dAPj1 = 0, dAVj = 0, dAVj1 = 0, dCons = 0, dAc = 0, dJaw = 0;
   let tractVelTarget = 0.0, tractVel = 0.0;
 
   const out = new Float64Array(N);
@@ -1047,7 +1289,7 @@ export function synthesize(text, options = {}) {
     if ((i & (CTRL_STEP - 1)) === 0) {
       evalFrame(Math.min(N - 1, i + CTRL_STEP), kNext);
       let tvSum = 0.0;
-      for (let j = 0; j < M - 1; j++) {
+      for (let j = 0; j < Meff - 1; j++) {
         const diff = kNext[j] - kCur[j];
         tvSum += diff < 0 ? -diff : diff;
         dkRef[j] = diff * INV_TICKS;
@@ -1063,6 +1305,7 @@ export function synthesize(text, options = {}) {
       dAVj1 = (fpOut[7] - aVj1) * INV_TICKS;
       dCons = (fpOut[8] - consDeg) * INV_TICKS;
       dAc = (fpOut[9] - acArea) * INV_TICKS;
+      dJaw = (fpOut[10] - jawCur) * INV_TICKS;
     }
 
     let v, phEnv, sg, f0I, fAmpI, eGainI, fSec, cDel;
@@ -1090,6 +1333,9 @@ export function synthesize(text, options = {}) {
       fSec = fricPos[ci];
       cDel = chiselD[ci];
     }
+    if (Meff !== M) {
+      fSec = Math.min(Meff - 1, Math.max(oralStartJ, Math.round((fSec * Meff) / M)));
+    }
 
     const epsNow = Number.isFinite(epsBase) ? epsBase * (1.0 + 2.2 * sg) : Infinity;
     const tempRelax = Number.isFinite(epsNow) ? (1.0 / (1.0 + 0.75 * epsNow)) : 1.0;
@@ -1100,10 +1346,10 @@ export function synthesize(text, options = {}) {
 
     let sampleAcc = 0.0;
     for (let sub = 0; sub < 2; sub++) {
-      for (let j = 0; j < M - 1; j++) kCur[j] += dkRef[j];
+      for (let j = 0; j < Meff - 1; j++) kCur[j] += dkRef[j];
       lipGain += dLip; aRad += dRad; velPos += dVp; velGate += dVg;
       aPj += dAPj; aPj1 += dAPj1; aVj += dAVj; aVj1 += dAVj1;
-      consDeg += dCons; acArea += dAc;
+      consDeg += dCons; acArea += dAc; jawCur += dJaw;
       tractVel += 0.004 * (tractVelTarget - tractVel);
 
       const pirDenomInv = 2.0 / (aPj + aPj1 + 0.012);
@@ -1118,8 +1364,9 @@ export function synthesize(text, options = {}) {
       bLp1 = 0.84 * bLp1 + 0.16 * wn;
       bLp2 = 0.84 * bLp2 + 0.16 * bLp1;
 
-      // Oral back-pressure Po = Qo / Co regulates effective transglottal pressure Peff = P_L - Po!
-      const Po = Qo / Co;
+      // Pakupaku dynamic compliance: closed jaw shrinks back-cavity volume -> stiffer air spring CoEff -> crisp consonant attack!
+      const CoEff = Co * (1.0 - 0.48 * Math.max(0.0, Math.min(1.0, jawCur)));
+      const Po = Qo / CoEff;
       const pEff = useAero ? Math.max(0.0, phEnv - 0.92 * Po) : (phEnv * v);
 
       // Value v_n: in v0.2 aero mode, lung air does NOT multiply by voicing `v` (§3.3)!
@@ -1227,7 +1474,7 @@ export function synthesize(text, options = {}) {
       if (useAero) {
         const glotFlowIn = emerged + openFlow;
         Qo += glotFlowIn;
-        const PoNow = Qo / Co;
+        const PoNow = Qo / CoEff;
         const sqrtP = Math.sqrt(PoNow + 1e-6);
         const acClamped = acArea > 0.0 ? acArea : 0.0;
         const anClamped = velGate > 0.15 ? velGate * 0.45 : (velGate * 0.42 * acClamped); // Velopharyngeal seal during oral stops!
@@ -1299,36 +1546,36 @@ export function synthesize(text, options = {}) {
       Rn[0]            = srcFlow * 0.86 + rg * L[0] + kGlot * subR[SUB_M - 1];
       subLn[SUB_M - 1] = -rg * subR[SUB_M - 1] + kGlot * L[0];
 
-      for (let j = 0; j < PIR_J; j++) {
+      for (let j = 0; j < pirJ; j++) {
         const wS = kCur[j] * (R[j] - L[j + 1]);
         const rR = (R[j] + wS) * wgLoss, rL = (L[j + 1] + wS) * wgLoss;
         Rn[j + 1] = omFir * rR + cFir * prevR[j]; Ln[j] = omFir * rL + cFir * prevL[j];
         prevR[j] = rR; prevL[j] = rL;
       }
       {
-        const pa = R[PIR_J], pb = L[PIR_J + 1], pc = pirRing[pirIdx];
+        const pa = R[pirJ], pb = L[pirJ + 1], pc = pirRing[pirIdx];
         const PJ = (aPj * pa + aPj1 * pb + 0.012 * pc) * pirDenomInv;
         const rL = (PJ - pa) * wgLoss, rR = (PJ - pb) * wgLoss;
         pirRing[pirIdx] = (PJ - pc) * 0.42;
-        pirIdx = pirIdx === 8 ? 0 : pirIdx + 1;
-        Rn[PIR_J + 1] = omFir * rR + cFir * prevR[PIR_J]; Ln[PIR_J] = omFir * rL + cFir * prevL[PIR_J];
-        prevR[PIR_J] = rR; prevL[PIR_J] = rL;
+        pirIdx = pirIdx === pirLen - 1 ? 0 : pirIdx + 1;
+        Rn[pirJ + 1] = omFir * rR + cFir * prevR[pirJ]; Ln[pirJ] = omFir * rL + cFir * prevL[pirJ];
+        prevR[pirJ] = rR; prevL[pirJ] = rL;
       }
-      for (let j = PIR_J + 1; j < VEL_J; j++) {
+      for (let j = pirJ + 1; j < velJ; j++) {
         const wS = kCur[j] * (R[j] - L[j + 1]);
         const rR = (R[j] + wS) * wgLoss, rL = (L[j + 1] + wS) * wgLoss;
         Rn[j + 1] = omFir * rR + cFir * prevR[j]; Ln[j] = omFir * rL + cFir * prevL[j];
         prevR[j] = rR; prevL[j] = rL;
       }
       {
-        const pa = R[VEL_J], pb = L[VEL_J + 1], pc = nL[0];
+        const pa = R[velJ], pb = L[velJ + 1], pc = nL[0];
         const PJ = (aVj * pa + aVj1 * pb + velPos * pc) * velDenomInv;
         const rL = (PJ - pa) * wgLoss, rR = (PJ - pb) * wgLoss;
         nRn[0] = velGate * (PJ - pc) * 0.982;
-        Rn[VEL_J + 1] = omFir * rR + cFir * prevR[VEL_J]; Ln[VEL_J] = omFir * rL + cFir * prevL[VEL_J];
-        prevR[VEL_J] = rR; prevL[VEL_J] = rL;
+        Rn[velJ + 1] = omFir * rR + cFir * prevR[velJ]; Ln[velJ] = omFir * rL + cFir * prevL[velJ];
+        prevR[velJ] = rR; prevL[velJ] = rL;
       }
-      for (let j = VEL_J + 1; j < M - 1; j++) {
+      for (let j = velJ + 1; j < Meff - 1; j++) {
         const wS = kCur[j] * (R[j] - L[j + 1]);
         const rR = (R[j] + wS) * wgLoss, rL = (L[j + 1] + wS) * wgLoss;
         Rn[j + 1] = omFir * rR + cFir * prevR[j]; Ln[j] = omFir * rL + cFir * prevL[j];
@@ -1360,19 +1607,19 @@ export function synthesize(text, options = {}) {
       Rn[fSec]     += fDrive;
       Ln[fSec - 1] -= fDrive;
 
-      const pInc = R[M - 1];
+      const pInc = R[Meff - 1];
       radLipState = (1.0 - aRad) * pInc + aRad * radLipState;
       const pRefl = -pReflCoef * radLipState;
-      Ln[M - 1] = pRefl;
+      Ln[Meff - 1] = pRefl;
       const pLip = (pInc + pRefl) * lipGain;
 
-      const pPh = 0.5 * (R[11] + L[11]), pOr = 0.5 * (R[24] + L[24]);
+      const pPh = 0.5 * (R[fleshJ1] + L[fleshJ1]), pOr = 0.5 * (R[fleshJ2] + L[fleshJ2]);
       fleshPh = 0.074 * pPh + 0.926 * fleshPh; fleshSubPh = 0.025 * pPh + 0.975 * fleshSubPh;
       fleshOr = 0.074 * pOr + 0.926 * fleshOr; fleshSubOr = 0.025 * pOr + 0.975 * fleshSubOr;
-      Rn[11] -= fleshAmt * (fleshPh - fleshSubPh); Ln[11] -= fleshAmt * (fleshPh - fleshSubPh);
-      Rn[24] -= fleshAmt * (fleshOr - fleshSubOr); Ln[24] -= fleshAmt * (fleshOr - fleshSubOr);
+      Rn[fleshJ1] -= fleshAmt * (fleshPh - fleshSubPh); Ln[fleshJ1] -= fleshAmt * (fleshPh - fleshSubPh);
+      Rn[fleshJ2] -= fleshAmt * (fleshOr - fleshSubOr); Ln[fleshJ2] -= fleshAmt * (fleshOr - fleshSubOr);
 
-      const pPhar = 0.5 * (R[9] + L[9]);
+      const pPhar = 0.5 * (R[wallJ] + L[wallJ]);
       wallLp1 += 0.028 * (pPhar - wallLp1);
       wallLp2 += 0.028 * (wallLp1 - wallLp2);
       const u2 = uGlot * uGlot;
@@ -1390,7 +1637,7 @@ export function synthesize(text, options = {}) {
       sampleAcc += 0.5 * viscLp1;
 
       if (wantTrace && sub === 1 && (i % traceStep) === 0) {
-        traces.Po.push(Qo / Co);
+        traces.Po.push(Qo / CoEff);
         traces.Uc.push(Uc);
         traces.Ac.push(acArea);
       }
@@ -1438,6 +1685,8 @@ export function synthesize(text, options = {}) {
       maxColSumErr,
       tateMoved: tateMovedTotal,
       nanameMoved: nanameMovedTotal,
+      tractSections: Meff,
+      tractCm: Number(((Meff * 35000) / WG_SR).toFixed(2)),
     },
   };
 }

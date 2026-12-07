@@ -26,13 +26,16 @@
 Node.js (v18+) があれば、`npm install` 不要でそのまま動きます。
 
 ```bash
+# 澄みかわいいプリセット (kawaii: 36セクション短声道×口角スマイル×跳ねる節回し) で合成
+node cli.mjs "えへへ、きょうもげんきだよ！よろしくね！" -p kawaii -o kawaii.wav
+
 # 昭和ガール三神合体プリセット (showa0) で合成
 node cli.mjs "わたし、にほんご、ちょっとしゃべれます。" -p showa0 -o showa.wav
 
 # アテンション温度 ε と引越モードを指定して合成
 node cli.mjs "しょうわのよる、しずかなへやです。" -p openreel --eps 0.05 --tate 0.75 -o reel.wav
 
-# 物理保存台帳・転置アテンション・空力テストスイート (Phase 0 + T1..T9) 実行
+# 物理保存台帳・転置アテンション・空力テストスイート (Phase 0 + T1..T12) 実行
 npm test
 
 # あくび昭和ガール 無発振器・乱数削り出しビブラート歌唱デモ生成
@@ -52,10 +55,14 @@ Node.js / Deno / Bun / ブラウザ共通（`node:fs` 非依存）：
 import { synthesize, encodeWav } from "./src/hikkoshi.mjs";
 
 const { samples, sampleRate, stats } = synthesize("わたし、にほんご、ちょっとしゃべれます。", {
-  preset: "showa0",       // "showa0" | "fullrange" | "openreel" | "futon" | "legacy_v01"
+  preset: "kawaii",       // "kawaii" | "amae" | "showa0" | "fullrange" | "openreel" | "futon" | "legacy_v01"
   hikkoshiMode: "naname", // "naname" | "tate" | "yoko"
   eps: 0.095,             // 転置アテンション温度 ε (Infinity で v0.1 K-Fan 互換)
   tate: 0.78,             // 周期跨ぎマルコフ再引越率
+  pakupaku: 1.00,         // 顎パクパク開閉ダイナミクス (0=あくび喉固定 .. 1=明瞭滑舌)
+  fscale: 1.12,           // 物理声道スケール (1.00=40段15.9cm .. 1.12=36段14.3cm短声道)
+  smile: 0.76,            // 口角キュッ笑顔フレア＆咽頭スリム化
+  cute: 1.00,             // かわいさ節回し（出だし+5.6半音ジャンプ・約8〜9半音抑揚・拍の緩急・語尾のび）
   pitchScale: 1.0,
   speed: 1.0,
   seed: 2024,

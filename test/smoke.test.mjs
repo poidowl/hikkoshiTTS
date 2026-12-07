@@ -202,7 +202,78 @@ for (const preset of Object.keys(PRESETS)) {
   console.log(`  [PASS] T10: Zero-oscillator singing mode pitch (${fLow.toFixed(1)}Hz -> ${fHigh.toFixed(1)}Hz) & ledger=${r.stats.ledgerRelErr.toExponential(2)}`);
 }
 
+
+// T11. Pakupaku jaw dynamics increases consonant nozzle crispness vs yawning fixed jaw (pakupaku=0)
+{
+  function consCrisp(pakupaku) {
+    const r = synthesize("さー", { preset: "showa0", pakupaku, seed: 2024 });
+    assert.ok(r.stats.ledgerRelErr < 1e-8);
+    const iS0 = Math.floor(0.145 * SR), iS1 = Math.floor(0.215 * SR);
+    const iV0 = Math.floor(0.26 * SR), iV1 = Math.floor(0.36 * SR);
+    let eS = 0, eV = 0;
+    for (let i = iS0 + 1; i < iS1; i++) { const d = r.samples[i] - r.samples[i - 1]; eS += d * d; }
+    for (let i = iV0 + 1; i < iV1; i++) { const d = r.samples[i] - r.samples[i - 1]; eV += d * d; }
+    return eS / Math.max(1e-9, eV);
+  }
+  const cYawn = consCrisp(0.0);
+  const cAwake = consCrisp(0.95);
+  assert.ok(cAwake > cYawn * 1.8, `T11 pakupaku did not sharpen consonant nozzle: yawn=${cYawn}, awake=${cAwake}`);
+  console.log(`  [PASS] T11: Pakupaku jaw closure sharpens consonant nozzle ${(cAwake / cYawn).toFixed(2)}x (${cYawn.toFixed(3)} -> ${cAwake.toFixed(3)})`);
+}
+
+// T12. Kawaii physical vocal-tract shortening (Meff < 40), smile formant lift & lively >=7.5st prosody bounce
+{
+  const phrase = "わたし、にほんご、ちょっとしゃべれます。えへへ、きょうもげんきだよ。";
+  const rShowa = synthesize(phrase, { preset: "showa0", seed: 2024 });
+  const rKawaii = synthesize(phrase, { preset: "kawaii", seed: 2024 });
+  const rAmae = synthesize(phrase, { preset: "amae", seed: 2024 });
+
+  assert.ok(rKawaii.stats.ledgerRelErr < 1e-8 && rAmae.stats.ledgerRelErr < 1e-8, "T12 kawaii/amae mass ledger");
+  assert.ok(rKawaii.stats.tractSections < rShowa.stats.tractSections, `T12 tract not shortened: ${rKawaii.stats.tractSections} vs ${rShowa.stats.tractSections}`);
+
+  function pitchSpanSt(samples) {
+    const f0s = [];
+    for (let s = 0; s + 1600 < samples.length; s += 512) {
+      let r0 = 0;
+      for (let i = 0; i < 1024; i++) r0 += samples[s + i] * samples[s + i];
+      if (Math.sqrt(r0 / 1024) < 0.06) continue;
+      let bestL = 0, bestC = 0;
+      for (let lag = Math.floor(SR / 435); lag <= Math.ceil(SR / 205); lag++) {
+        let c = 0;
+        for (let i = 0; i < 1024; i++) c += samples[s + i] * samples[s + i + lag];
+        if (c > bestC) { bestC = c; bestL = lag; }
+      }
+      if (bestC / r0 > 0.70) f0s.push(SR / bestL);
+    }
+    f0s.sort((a, b) => a - b);
+    const lo = f0s[Math.floor(f0s.length * 0.04)];
+    const hi = f0s[Math.floor(f0s.length * 0.96)];
+    return 12 * Math.log2(hi / lo);
+  }
+
+  function vowelHfRatio(preset) {
+    const rv = synthesize("あーーーー", { preset, seed: 2024 });
+    const s0 = Math.floor(0.22 * SR), s1 = Math.floor(0.45 * SR);
+    let eTot = 0, eDiff = 0;
+    for (let i = s0 + 1; i < s1; i++) {
+      eTot += rv.samples[i] * rv.samples[i];
+      const d = rv.samples[i] - rv.samples[i - 1];
+      eDiff += d * d;
+    }
+    return Math.sqrt(eDiff / Math.max(1e-9, eTot));
+  }
+
+  const stShowa = pitchSpanSt(rShowa.samples);
+  const stKawaii = pitchSpanSt(rKawaii.samples);
+  const hfShowa = vowelHfRatio("showa0");
+  const hfKawaii = vowelHfRatio("kawaii");
+
+  assert.ok(stKawaii >= 7.5 && stKawaii > stShowa + 3.5, `T12 kawaii prosody span too narrow: ${stKawaii.toFixed(1)}st vs showa0 ${stShowa.toFixed(1)}st`);
+  assert.ok(hfKawaii > hfShowa * 1.15, `T12 shortened tract + smile did not raise vowel formant brightness: ${hfKawaii} vs ${hfShowa}`);
+  console.log(`  [PASS] T12: Kawaii short tract (${rKawaii.stats.tractSections}sec=${rKawaii.stats.tractCm}cm) + prosody bounce (${stShowa.toFixed(1)}st -> ${stKawaii.toFixed(1)}st)`);
+}
+
 // Clean error on non-kana input
 assert.throws(() => synthesize("   ???   "), /No pronounceable/);
 
-console.log("\nAll v0.2.0 Sanshin-Gattai tests (Phase 0 + T1..T9) passed!");
+console.log("\nAll v0.2.0 Sanshin-Gattai tests (Phase 0 + T1..T12) passed!");

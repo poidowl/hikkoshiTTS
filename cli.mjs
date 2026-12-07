@@ -15,6 +15,10 @@ Options:
   -p, --preset <name>    Voice preset: ${Object.keys(PRESETS).join(" | ")} (default: showa0)
       --eps <float>      Attention temperature ε: 0.005 (bright) .. 0.50 (breathy)
       --tate <float>     Vertical/diagonal cycle transport strength 0.0..0.92
+      --pakupaku <float> Jaw opening/closing articulation crispness 0.0..1.2 (default: preset)
+      --fscale <float>   Physical vocal-tract scale 0.88..1.25 (1.12 -> 36-sec 14.3cm cute tract)
+      --smile <float>    Smile lip-corner flare & pharyngeal slimming 0.0..1.2
+      --cute <float>     Kawaii prosody bounce & mora-rhythm kankyu 0.0..1.3
       --mode <name>      Transport geometry: naname | tate | yoko (default: naname)
       --pitch <scale>    Pitch multiplier, e.g. 1.05 (default: 1.0)
       --speed <scale>    Speaking rate multiplier, e.g. 1.15 (default: 1.0)
@@ -54,6 +58,10 @@ let speed = 1.0;
 let seed = 2024;
 let eps;
 let tate;
+let pakupaku;
+let fscale;
+let smile;
+let cute;
 let hikkoshiMode;
 let compat;
 let notes;
@@ -69,6 +77,14 @@ for (let i = 0; i < args.length; i++) {
     preset = args[++i];
   } else if (a === "--eps" && args[i + 1]) {
     eps = Number(args[++i]);
+  } else if (a === "--pakupaku" && args[i + 1]) {
+    pakupaku = Number(args[++i]);
+  } else if (a === "--fscale" && args[i + 1]) {
+    fscale = Number(args[++i]);
+  } else if (a === "--smile" && args[i + 1]) {
+    smile = Number(args[++i]);
+  } else if (a === "--cute" && args[i + 1]) {
+    cute = Number(args[++i]);
   } else if (a === "--tate" && args[i + 1]) {
     tate = Number(args[++i]);
   } else if (a === "--mode" && args[i + 1]) {
@@ -105,6 +121,10 @@ if (!PRESETS[preset]) {
 const opts = { preset, pitchScale, speed, seed };
 if (eps !== undefined) opts.eps = eps;
 if (tate !== undefined) opts.tate = tate;
+if (pakupaku !== undefined) opts.pakupaku = pakupaku;
+if (fscale !== undefined) opts.fscale = fscale;
+if (smile !== undefined) opts.smile = smile;
+if (cute !== undefined) opts.cute = cute;
 if (hikkoshiMode !== undefined) opts.hikkoshiMode = hikkoshiMode;
 if (compat !== undefined) opts.compat = compat;
 if (notes !== undefined) { opts.notes = notes; if (opts.wow === undefined) opts.wow = 0.08; }

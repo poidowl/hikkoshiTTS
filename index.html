@@ -139,6 +139,8 @@
       <label for="txt">読み上げテキスト（ひらがな・カタカナ・数字・句読点）</label>
       <textarea id="txt">わたし、にほんご、ちょっとしゃべれます。しょうわのよる、しずかなへやで、らじおをきいています。</textarea>
       <div class="chips">
+        <span class="chip" data-text="えへへ、きょうもげんきだよ！わたし、にほんご、ちょっとしゃべれます！" data-preset="kawaii">★ 澄みかわいい（kawaii）</span>
+        <span class="chip" data-text="ねえねえ、ちょっときいて？きょうも、いっしょにいてくれる？" data-preset="amae">♥ 甘え吐息キュート（amae）</span>
         <span class="chip" data-text="わたし、にほんご、ちょっとしゃべれます。" data-preset="showa0">わたし、にほんご（三神合体）</span>
         <span class="chip" data-text="しょうわのよる、しずかなへやで、らじおをきいています。" data-preset="showa0">昭和アンニュイ試聴</span>
         <span class="chip" data-text="こんにちは、あおいそら、あさです。やっとひとになれた、ふるれんじです。" data-preset="fullrange">あおいそら（フルレンジ）</span>
@@ -169,7 +171,11 @@
         </div>
         <div>
           <label>基本ピッチ (Base F0) <span id="v_f0" class="val">238 Hz</span></label>
-          <input type="range" id="s_f0" min="110" max="330" step="1" value="238" />
+          <input type="range" id="s_f0" min="110" max="350" step="1" value="238" />
+        </div>
+        <div>
+          <label>顎パクパク度 (pakupaku) <span id="v_paku" class="val">0.90</span></label>
+          <input type="range" id="s_paku" min="0.00" max="1.15" step="0.05" value="0.90" />
         </div>
         <div>
           <label>話す速さ (Speed) <span id="v_spd" class="val">1.00x</span></label>
@@ -211,6 +217,7 @@
     const sEps = document.getElementById("s_eps");
     const sTate = document.getElementById("s_tate");
     const sF0 = document.getElementById("s_f0");
+    const sPaku = document.getElementById("s_paku");
     const sSpd = document.getElementById("s_spd");
     const btnPlay = document.getElementById("btnPlay");
     const btnDl = document.getElementById("btnDl");
@@ -229,6 +236,7 @@
       document.getElementById("v_eps").textContent = Number(sEps.value).toFixed(3);
       document.getElementById("v_tate").textContent = Number(sTate.value).toFixed(2);
       document.getElementById("v_f0").textContent = `${sF0.value} Hz`;
+      document.getElementById("v_paku").textContent = Number(sPaku.value).toFixed(2);
       document.getElementById("v_spd").textContent = `${Number(sSpd.value).toFixed(2)}x`;
     }
 
@@ -238,14 +246,15 @@
       sF0.value = p.baseF0;
       sEps.value = Number.isFinite(p.eps) ? p.eps : 0.60;
       sTate.value = p.tate ?? 0.0;
+      sPaku.value = p.pakupaku ?? 0.90;
       hmodeSel.value = p.hikkoshiMode || "naname";
       syncLabels();
     }
 
     presetSel.addEventListener("change", () => applyPresetToSliders(presetSel.value));
-    [sEps, sTate, sF0, sSpd].forEach((el) => el.addEventListener("input", syncLabels));
-    presetSel.value = "showa0";
-    applyPresetToSliders("showa0");
+    [sEps, sTate, sPaku, sF0, sSpd].forEach((el) => el.addEventListener("input", syncLabels));
+    presetSel.value = "kawaii";
+    applyPresetToSliders("kawaii");
 
     document.querySelectorAll(".chip").forEach((chip) => {
       chip.addEventListener("click", () => {
@@ -378,6 +387,7 @@
           hikkoshiMode: hmodeSel.value,
           eps: isLegacy ? Infinity : Number(sEps.value),
           tate: Number(sTate.value),
+          pakupaku: utaActive ? Math.min(Number(sPaku.value), 0.48) : Number(sPaku.value),
           baseF0: Number(sF0.value),
           speed: Number(sSpd.value),
           ...(utaActive ? { notes: UTA_NOTES, beats: UTA_BEATS, beatSec: 0.33 / Number(sSpd.value), wow: 0.08, fcGlot: 2580 } : {}),
