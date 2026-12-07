@@ -84,8 +84,10 @@ for (const preset of Object.keys(PRESETS)) {
   const fEnd = Math.floor((tQ1 - 0.008) / 0.005);
   assert.ok(fEnd > fStart + 2, "Enough trace frames inside geminate っ");
   for (let f = fStart + 1; f <= fEnd; f++) {
-    assert.ok(r.traces.Po[f] > r.traces.Po[f - 1], `T4 Po did not increase monotonically at frame ${f}: ${r.traces.Po[f - 1]} -> ${r.traces.Po[f]}`);
+    // Po must never fall during the closure; it may plateau once it equalizes with lung pressure.
+    assert.ok(r.traces.Po[f] > r.traces.Po[f - 1] - 1e-3, `T4 Po did not increase monotonically at frame ${f}: ${r.traces.Po[f - 1]} -> ${r.traces.Po[f]}`);
   }
+  assert.ok(r.traces.Po[fEnd] > r.traces.Po[fStart] + 0.1, "T4 Po did not build up during geminate closure");
   // T5: Uc surges when closure releases into /ta/ vowel
   const tTaVowel = tQ1 + (r.moras[2].cDur ?? 0.05);
   const fRel0 = Math.floor((tQ1 - 0.005) / 0.005);
@@ -140,10 +142,14 @@ for (const preset of Object.keys(PRESETS)) {
   console.log(`  [PASS] T7: Natural /b/ voice-bar decay via back-pressure Po (${(10 * Math.log10(e2 / e1)).toFixed(2)} dB)`);
 }
 
-// T8. Temperature eps monotonically controls >=2kHz HNR
+// T8. Temperature eps. Two separate claims, measured separately:
+//  T8a (attention only, epsCouple:false): the real Query/Key kernel. Small eps concentrates the
+//       K sub-grains on the slot nearest kappa => fewer, bigger grains => MORE shot noise (lower HNR).
+//       Large eps spreads them => smoother pulse => higher HNR. (Opposite of the "eps->0 = buzzer" guess.)
+//  T8b (coupled breath, default): side-couplings add breath at large eps => HNR drops at eps 1.5.
 {
-  function hnrHigh(eps) {
-    const r = synthesize("あーーーー", { preset: "fullrange", eps, seed: 2024 });
+  function hnrHigh(eps, extra = {}) {
+    const r = synthesize("あーーーー", { preset: "fullrange", eps, seed: 2024, ...extra });
     // Bandpass 2.0 - 5.2 kHz (speech upper-harmonic / breathiness band)
     const hp = new Float64Array(r.samples.length);
     let lp2k = 0, lp5k = 0;
@@ -166,11 +172,48 @@ for (const preset of Object.keys(PRESETS)) {
     const nr = rMax / r0;
     return 10 * Math.log10(nr / (1 - nr));
   }
-  const hSmall = hnrHigh(0.004);
-  const hMid = hnrHigh(0.08);
-  const hLarge = hnrHigh(0.55);
-  assert.ok(hSmall > hMid && hMid > hLarge, `T8 >2kHz HNR not monotonic with eps: ${hSmall} -> ${hMid} -> ${hLarge}`);
-  console.log(`  [PASS] T8: Temperature eps dial monotonically tunes >=2kHz HNR (${hSmall.toFixed(1)}dB > ${hMid.toFixed(1)}dB > ${hLarge.toFixed(1)}dB)`);
+  const a1 = hnrHigh(0.02, { epsCouple: false });
+  const a2 = hnrHigh(0.08, { epsCouple: false });
+  const a3 = hnrHigh(0.30, { epsCouple: false });
+  assert.ok(a1 < a2 && a2 < a3, `T8a QK-attention HNR not monotonic with eps: ${a1} -> ${a2} -> ${a3}`);
+  console.log(`  [PASS] T8a: QK attention alone: concentration => shot noise (${a1.toFixed(1)} < ${a2.toFixed(1)} < ${a3.toFixed(1)} dB HNR)`);
+  const b1 = hnrHigh(0.30), b2 = hnrHigh(1.5);
+  assert.ok(b2 < b1 - 1.0, `T8b coupled breath did not lower HNR at large eps: ${b1} -> ${b2}`);
+  console.log(`  [PASS] T8b: Coupled breath dial lowers HNR at large eps (${b1.toFixed(1)} -> ${b2.toFixed(1)} dB)`);
+}
+
+// T11. Consonant strength ordering, measured on the OUTPUT (what the ear gets), not on internal traces.
+{
+  const hpA = 1 - Math.exp(-2 * Math.PI * 2500 / SR);
+  function hp(s) { const o = new Float64Array(s.length); let lp = 0; for (let i = 0; i < s.length; i++) { lp += hpA * (s[i] - lp); o[i] = s[i] - lp; } return o; }
+  function meanE(h, a, b) { let e = 0; for (let i = a; i < b; i++) e += h[i] * h[i]; return e / Math.max(1, b - a); }
+  // Returns { avg, peak }: HF (>2.5 kHz) energy of the consonant re the following vowel, in dB.
+  function cons(text) {
+    const r = synthesize(text, { preset: "fullrange", seed: 1 });
+    const h = hp(r.samples);
+    const t1 = 0.14 + r.moras[0].dur, m = r.moras[1], cd = m.cDur ?? 0.05;
+    const c0 = Math.floor(t1 * SR), c1 = Math.floor((t1 + cd + 0.01) * SR), c2 = Math.floor((t1 + cd + 0.03) * SR);
+    const eV = meanE(h, Math.floor((t1 + m.dur * 0.6) * SR), Math.floor((t1 + m.dur * 0.9) * SR));
+    const W = Math.floor(0.003 * SR);
+    let pk = 0; for (let i = c0; i < c2 - W; i += 16) pk = Math.max(pk, meanE(h, i, i + W));
+    return { avg: 10 * Math.log10(meanE(h, c0, c1) / eV), peak: 10 * Math.log10(pk / eV) };
+  }
+  const C = {};
+  for (const t of ["あさあ", "あしあ", "あはあ", "あまあ", "あなあ", "あらあ", "あばあ", "あだあ", "あがあ", "あぱあ", "あたあ", "あかあ"]) C[t] = cons(t);
+  // Sibilants: sustained turbulence clearly above sonorants and voiced stops
+  for (const s of ["あさあ", "あしあ"]) for (const w of ["あまあ", "あなあ", "あらあ", "あばあ"]) {
+    assert.ok(C[s].avg > C[w].avg + 6, `T11 ${s} (${C[s].avg.toFixed(1)}dB) not >= 6dB above ${w} (${C[w].avg.toFixed(1)}dB)`);
+  }
+  assert.ok(C["あはあ"].avg > C["あまあ"].avg + 3, `T11 は not above ま`);
+  // Bursts: voiceless > voiced at each place of articulation (stored Po is higher without cavity expansion)
+  for (const [vl, vd] of [["あぱあ", "あばあ"], ["あたあ", "あだあ"], ["あかあ", "あがあ"]]) {
+    assert.ok(C[vl].peak > C[vd].peak + 2, `T11 burst ${vl} (${C[vl].peak.toFixed(1)}dB) not > ${vd} (${C[vd].peak.toFixed(1)}dB)`);
+  }
+  // Tap /r/ must not out-burst a real stop
+  assert.ok(C["あらあ"].peak < C["あだあ"].peak, `T11 tap ら burst (${C["あらあ"].peak.toFixed(1)}) >= だ (${C["あだあ"].peak.toFixed(1)})`);
+  const f = (k, key) => `${k.slice(1, 2)}${C[k][key].toFixed(1)}`;
+  console.log(`  [PASS] T11: frication avg dB  ${["あさあ", "あしあ", "あはあ", "あらあ", "あまあ", "あばあ"].map((k) => f(k, "avg")).join(" ")}`);
+  console.log(`  [PASS] T11: burst peak dB     ${["あぱあ", "あばあ", "あたあ", "あだあ", "あかあ", "あがあ", "あらあ"].map((k) => f(k, "peak")).join(" ")}`);
 }
 
 
@@ -205,4 +248,4 @@ for (const preset of Object.keys(PRESETS)) {
 // Clean error on non-kana input
 assert.throws(() => synthesize("   ???   "), /No pronounceable/);
 
-console.log("\nAll v0.2.0 Sanshin-Gattai tests (Phase 0 + T1..T9) passed!");
+console.log("\nAll tests (Phase 0 + T1..T11) passed!");
