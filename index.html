@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>引越 (Hikkoshi TTS) — Zero-Oscillator White-Noise Japanese Speech Synthesis</title>
+  <style>
+    :root {
+      --bg: #0e111a;
+      --panel: #171c2b;
+      --border: #2c3652;
+      --accent: #7ce8ff;
+      --accent2: #ffb38a;
+      --text: #eef2ff;
+      --muted: #9aa8c7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 16px 56px;
+      font-family: "Hiragino Sans", "Noto Sans JP", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #192136 0%, var(--bg) 65%);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; }
+    header { margin-bottom: 22px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(124, 232, 255, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(124, 232, 255, 0.35);
+      margin-bottom: 8px;
+    }
+    h1 { margin: 4px 0 6px; font-size: 28px; letter-spacing: 0.02em; }
+    .sub { margin: 0; color: var(--muted); font-size: 14px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+    label { display: block; font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+    textarea {
+      width: 100%;
+      min-height: 82px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f1320;
+      color: var(--text);
+      font-size: 18px;
+      resize: vertical;
+      outline: none;
+    }
+    textarea:focus { border-color: var(--accent); }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .chip {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #121726;
+      color: var(--muted);
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--text); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    select, input[type="range"] { width: 100%; }
+    select {
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f1320;
+      color: var(--text);
+      font-size: 14px;
+    }
+    .val { float: right; color: var(--accent); font-family: ui-monospace, monospace; font-size: 12.5px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; align-items: center; }
+    button {
+      padding: 11px 22px;
+      border-radius: 10px;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s, opacity 0.15s;
+    }
+    button:active { transform: translateY(1px); }
+    .btn-play { background: var(--accent); color: #0b101b; }
+    .btn-dl { background: #26314d; color: var(--text); border: 1px solid var(--border); }
+    .btn-dl:disabled { opacity: 0.45; cursor: not-allowed; }
+    .stats {
+      margin-left: auto;
+      font-family: ui-monospace, monospace;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    canvas {
+      width: 100%;
+      height: 170px;
+      background: #0b0e17;
+      border-radius: 10px;
+      border: 1px solid #232c44;
+      display: block;
+    }
+    footer { margin-top: 24px; font-size: 13px; color: var(--muted); text-align: center; }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="badge">Zero Dependencies · Zero Weights · Zero Oscillators</span>
+      <h1>引越 (Hikkoshi TTS) Web Studio</h1>
+      <p class="sub">単一ホワイトノイズの未来スロット質量保存移送（<code>glotPipe</code>）＋4分岐粘膜声道による純物理日本語音声合成</p>
+    </header>
+
+    <div class="card">
+      <label for="txt">読み上げテキスト（ひらがな・カタカナ・句読点）</label>
+      <textarea id="txt">こんにちは、あおいそら、あさです。やっとひとになれた、ふるれんじです。</textarea>
+      <div class="chips">
+        <span class="chip" data-text="こんにちは、あおいそら、あさです。">あおいそら、あさです</span>
+        <span class="chip" data-text="さくらも、あおいそらも、きれいだね。">さくらも、きれいだね</span>
+        <span class="chip" data-text="しょうわのよる、しずかなへやで、らじおをきいています。" data-preset="showa0">昭和アンニュイ試聴</span>
+        <span class="chip" data-text="おかあさんにおこられながら、ふとんかぶって、はいしんしています。" data-preset="futon">深夜の布団配信ASMR</span>
+        <span class="chip" data-text="じゅうまんごくまんじゅうの、かぜです。">十万石まんじゅう</span>
+      </div>
+
+      <div class="grid">
+        <div>
+          <label for="preset">声質プリセット</label>
+          <select id="preset"></select>
+        </div>
+        <div>
+          <label>基本ピッチ (Base F0) <span id="v_f0" class="val">242 Hz</span></label>
+          <input type="range" id="s_f0" min="110" max="330" step="1" value="242" />
+        </div>
+        <div>
+          <label>話す速さ (Speed) <span id="v_spd" class="val">1.00x</span></label>
+          <input type="range" id="s_spd" min="0.65" max="1.55" step="0.05" value="1.00" />
+        </div>
+        <div>
+          <label>声門シルクLPF (fcGlot) <span id="v_fc" class="val">3100 Hz</span></label>
+          <input type="range" id="s_fc" min="950" max="4200" step="50" value="3100" />
+        </div>
+        <div>
+          <label>層化お裾分け数 (K-Fan) <span id="v_kfan" class="val">10</span></label>
+          <input type="range" id="s_kfan" min="1" max="16" step="1" value="10" />
+        </div>
+        <div>
+          <label>胸声の厚み (Chest Body) <span id="v_body" class="val">0.85</span></label>
+          <input type="range" id="s_body" min="0.00" max="1.50" step="0.05" value="0.85" />
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn-play" id="btnPlay">▶ 合成して再生 (Synthesize &amp; Play)</button>
+        <button class="btn-dl" id="btnDl" disabled>⬇ WAV保存</button>
+        <div class="stats" id="stats">Ready</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <label>出力波形 &amp; スペクトル包絡 (0.1 – 8 kHz)</label>
+      <canvas id="scope" width="880" height="170"></canvas>
+    </div>
+
+    <footer>
+      Pure ES Module (<code>src/hikkoshi.mjs</code>) · MIT License · <a href="./docs/omoroi.md">開発珍獣録 (omoroi.md)</a>
+    </footer>
+  </div>
+
+  <script type="module">
+    import { synthesize, encodeWav, PRESETS } from "./src/hikkoshi.mjs";
+
+    const presetSel = document.getElementById("preset");
+    const txtEl = document.getElementById("txt");
+    const sF0 = document.getElementById("s_f0");
+    const sSpd = document.getElementById("s_spd");
+    const sFc = document.getElementById("s_fc");
+    const sKfan = document.getElementById("s_kfan");
+    const sBody = document.getElementById("s_body");
+    const btnPlay = document.getElementById("btnPlay");
+    const btnDl = document.getElementById("btnDl");
+    const statsEl = document.getElementById("stats");
+    const canvas = document.getElementById("scope");
+    const ctx2d = canvas.getContext("2d");
+
+    for (const [k, p] of Object.entries(PRESETS)) {
+      const opt = document.createElement("option");
+      opt.value = k;
+      opt.textContent = p.label;
+      presetSel.appendChild(opt);
+    }
+
+    function syncLabels() {
+      document.getElementById("v_f0").textContent = `${sF0.value} Hz`;
+      document.getElementById("v_spd").textContent = `${Number(sSpd.value).toFixed(2)}x`;
+      document.getElementById("v_fc").textContent = `${sFc.value} Hz`;
+      document.getElementById("v_kfan").textContent = sKfan.value;
+      document.getElementById("v_body").textContent = Number(sBody.value).toFixed(2);
+    }
+
+    function applyPresetToSliders(key) {
+      const p = PRESETS[key];
+      if (!p) return;
+      sF0.value = p.baseF0;
+      sFc.value = p.fcGlot;
+      sKfan.value = p.kFan;
+      sBody.value = p.bodyGain;
+      syncLabels();
+    }
+
+    presetSel.addEventListener("change", () => applyPresetToSliders(presetSel.value));
+    [sF0, sSpd, sFc, sKfan, sBody].forEach((el) => el.addEventListener("input", syncLabels));
+    applyPresetToSliders("fullrange");
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        txtEl.value = chip.dataset.text;
+        if (chip.dataset.preset) {
+          presetSel.value = chip.dataset.preset;
+          applyPresetToSliders(chip.dataset.preset);
+        }
+        runSynthAndPlay();
+      });
+    });
+
+    let audioCtx = null;
+    let curSource = null;
+    let lastWavBlob = null;
+
+    function drawWaveform(samples) {
+      const W = canvas.width, H = canvas.height;
+      ctx2d.fillStyle = "#0b0e17";
+      ctx2d.fillRect(0, 0, W, H);
+      ctx2d.strokeStyle = "#1f2942";
+      ctx2d.beginPath();
+      ctx2d.moveTo(0, H / 2);
+      ctx2d.lineTo(W, H / 2);
+      ctx2d.stroke();
+
+      ctx2d.strokeStyle = "#7ce8ff";
+      ctx2d.lineWidth = 1.4;
+      ctx2d.beginPath();
+      const step = Math.max(1, Math.floor(samples.length / W));
+      for (let x = 0; x < W; x++) {
+        const idx = Math.min(samples.length - 1, x * step);
+        let mn = 1, mx = -1;
+        for (let k = 0; k < step && idx + k < samples.length; k++) {
+          const v = samples[idx + k];
+          if (v < mn) mn = v;
+          if (v > mx) mx = v;
+        }
+        const y1 = (0.5 - mx * 0.46) * H;
+        const y2 = (0.5 - mn * 0.46) * H;
+        ctx2d.moveTo(x, y1);
+        ctx2d.lineTo(x, y2);
+      }
+      ctx2d.stroke();
+    }
+
+    function runSynthAndPlay() {
+      try {
+        const t0 = performance.now();
+        const res = synthesize(txtEl.value, {
+          preset: presetSel.value,
+          baseF0: Number(sF0.value),
+          speed: Number(sSpd.value),
+          fcGlot: Number(sFc.value),
+          kFan: Number(sKfan.value),
+          bodyGain: Number(sBody.value),
+        });
+        const ms = performance.now() - t0;
+        const rtf = res.stats.durationSec / (ms / 1000);
+        statsEl.textContent = `${res.stats.durationSec.toFixed(2)}s audio in ${ms.toFixed(0)}ms (${rtf.toFixed(1)}x RT) | 保存誤差 ${res.stats.conservationErr.toExponential(1)}`;
+
+        drawWaveform(res.samples);
+        const wavBytes = encodeWav(res.samples, res.sampleRate);
+        lastWavBlob = new Blob([wavBytes], { type: "audio/wav" });
+        btnDl.disabled = false;
+
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        if (curSource) { try { curSource.stop(); } catch {} }
+
+        const buf = audioCtx.createBuffer(1, res.samples.length, res.sampleRate);
+        buf.getChannelData(0).set(res.samples);
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        src.connect(audioCtx.destination);
+        src.start();
+        curSource = src;
+      } catch (e) {
+        statsEl.textContent = `Error: ${e.message}`;
+      }
+    }
+
+    btnPlay.addEventListener("click", runSynthAndPlay);
+    btnDl.addEventListener("click", () => {
+      if (!lastWavBlob) return;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(lastWavBlob);
+      a.download = `hikkoshi_${presetSel.value}.wav`;
+      a.click();
+    });
+  </script>
+</body>
+</html>

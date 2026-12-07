@@ -1,0 +1,5 @@
+node_modules/
+*.wav
+*.mp4
+album_omoroi/
+.DS_Store

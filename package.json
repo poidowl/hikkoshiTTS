@@ -1,0 +1,35 @@
+{
+  "name": "hikkoshi-tts",
+  "version": "0.1.0",
+  "description": "Zero-oscillator, zero-dependency, mass-conserving white-noise Japanese speech synthesis engine",
+  "type": "module",
+  "main": "./src/hikkoshi.mjs",
+  "exports": "./src/hikkoshi.mjs",
+  "bin": {
+    "hikkoshi": "./cli.mjs"
+  },
+  "files": [
+    "src/",
+    "cli.mjs",
+    "index.html",
+    "docs/",
+    "examples/"
+  ],
+  "scripts": {
+    "start": "node cli.mjs",
+    "demo": "node cli.mjs \"こんにちは、あおいそら、あさです。\" -o out.wav",
+    "album": "node examples/omoroi_album.mjs",
+    "test": "node test/smoke.test.mjs"
+  },
+  "keywords": [
+    "tts",
+    "speech-synthesis",
+    "japanese",
+    "physical-modeling",
+    "waveguide",
+    "zero-dependency",
+    "webaudio"
+  ],
+  "author": "poidowl",
+  "license": "MIT"
+}
