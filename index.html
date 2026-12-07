@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>引越 (Hikkoshi TTS) — Zero-Oscillator White-Noise Japanese Speech Synthesis</title>
+  <title>引越 (Hikkoshi TTS) v0.2.0 — 三神合体 Web Studio</title>
   <style>
     :root {
       --bg: #0e111a;
@@ -11,51 +11,53 @@
       --border: #2c3652;
       --accent: #7ce8ff;
       --accent2: #ffb38a;
+      --mint: #5eead4;
+      --pink: #f472b6;
       --text: #eef2ff;
       --muted: #9aa8c7;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 28px 16px 56px;
+      padding: 24px 16px 52px;
       font-family: "Hiragino Sans", "Noto Sans JP", system-ui, -apple-system, sans-serif;
       background: radial-gradient(circle at 20% 0%, #192136 0%, var(--bg) 65%);
       color: var(--text);
       line-height: 1.6;
     }
-    .wrap { max-width: 920px; margin: 0 auto; }
-    header { margin-bottom: 22px; }
+    .wrap { max-width: 940px; margin: 0 auto; }
+    header { margin-bottom: 18px; }
     .badge {
       display: inline-block;
       padding: 3px 10px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 700;
-      background: rgba(124, 232, 255, 0.14);
-      color: var(--accent);
-      border: 1px solid rgba(124, 232, 255, 0.35);
+      background: rgba(255, 179, 138, 0.14);
+      color: var(--accent2);
+      border: 1px solid rgba(255, 179, 138, 0.38);
       margin-bottom: 8px;
     }
-    h1 { margin: 4px 0 6px; font-size: 28px; letter-spacing: 0.02em; }
-    .sub { margin: 0; color: var(--muted); font-size: 14px; }
+    h1 { margin: 4px 0 6px; font-size: 26px; letter-spacing: 0.02em; }
+    .sub { margin: 0; color: var(--muted); font-size: 13.5px; }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 20px;
-      margin-bottom: 16px;
+      padding: 18px 20px;
+      margin-bottom: 14px;
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
     }
-    label { display: block; font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+    label { display: block; font-size: 12.5px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
     textarea {
       width: 100%;
-      min-height: 82px;
-      padding: 12px 14px;
+      min-height: 76px;
+      padding: 11px 14px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: #0f1320;
       color: var(--text);
-      font-size: 18px;
+      font-size: 17px;
       resize: vertical;
       outline: none;
     }
@@ -67,7 +69,7 @@
       border: 1px solid var(--border);
       background: #121726;
       color: var(--muted);
-      font-size: 12.5px;
+      font-size: 12px;
       cursor: pointer;
       transition: 0.15s;
     }
@@ -75,68 +77,73 @@
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      gap: 14px;
+      gap: 13px 16px;
       margin-top: 14px;
     }
-    select, input[type="range"] { width: 100%; }
+    select, input[type="range"] { width: 100%; accent-color: var(--accent2); }
     select {
-      padding: 9px 10px;
+      padding: 8px 10px;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: #0f1320;
       color: var(--text);
-      font-size: 14px;
+      font-size: 13.5px;
     }
-    .val { float: right; color: var(--accent); font-family: ui-monospace, monospace; font-size: 12.5px; }
-    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; align-items: center; }
+    .val { float: right; color: var(--accent2); font-family: ui-monospace, monospace; font-size: 12px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; align-items: center; }
     button {
-      padding: 11px 22px;
+      padding: 10px 20px;
       border-radius: 10px;
       border: none;
-      font-size: 15px;
+      font-size: 14.5px;
       font-weight: 700;
       cursor: pointer;
       transition: transform 0.08s, opacity 0.15s;
     }
     button:active { transform: translateY(1px); }
-    .btn-play { background: var(--accent); color: #0b101b; }
+    .btn-play { background: var(--accent2); color: #120d09; }
     .btn-dl { background: #26314d; color: var(--text); border: 1px solid var(--border); }
     .btn-dl:disabled { opacity: 0.45; cursor: not-allowed; }
     .stats {
       margin-left: auto;
       font-family: ui-monospace, monospace;
-      font-size: 12.5px;
-      color: var(--muted);
+      font-size: 12px;
+      color: var(--mint);
+    }
+    .viz-two {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
     }
     canvas {
       width: 100%;
-      height: 170px;
+      height: 175px;
       background: #0b0e17;
       border-radius: 10px;
       border: 1px solid #232c44;
       display: block;
     }
-    footer { margin-top: 24px; font-size: 13px; color: var(--muted); text-align: center; }
+    footer { margin-top: 20px; font-size: 12.5px; color: var(--muted); text-align: center; }
     footer a { color: var(--accent); text-decoration: none; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <header>
-      <span class="badge">Zero Dependencies · Zero Weights · Zero Oscillators</span>
+      <span class="badge">v0.2.0 三神合体 · 縦横斜め引越 × QKV転置アテンション × tsukinami子音削り</span>
       <h1>引越 (Hikkoshi TTS) Web Studio</h1>
-      <p class="sub">単一ホワイトノイズの未来スロット質量保存移送（<code>glotPipe</code>）＋4分岐粘膜声道による純物理日本語音声合成</p>
+      <p class="sub">単一ホワイトノイズ流の転置アテンション輸送（<code>glotPipe</code>）＋口腔リザーバ空力層＋4分岐粘膜声道による純物理日本語音声合成</p>
     </header>
 
     <div class="card">
-      <label for="txt">読み上げテキスト（ひらがな・カタカナ・句読点）</label>
-      <textarea id="txt">こんにちは、あおいそら、あさです。やっとひとになれた、ふるれんじです。</textarea>
+      <label for="txt">読み上げテキスト（ひらがな・カタカナ・数字・句読点）</label>
+      <textarea id="txt">わたし、にほんご、ちょっとしゃべれます。しょうわのよる、しずかなへやで、らじおをきいています。</textarea>
       <div class="chips">
-        <span class="chip" data-text="こんにちは、あおいそら、あさです。">あおいそら、あさです</span>
-        <span class="chip" data-text="さくらも、あおいそらも、きれいだね。">さくらも、きれいだね</span>
+        <span class="chip" data-text="わたし、にほんご、ちょっとしゃべれます。" data-preset="showa0">わたし、にほんご（三神合体）</span>
         <span class="chip" data-text="しょうわのよる、しずかなへやで、らじおをきいています。" data-preset="showa0">昭和アンニュイ試聴</span>
+        <span class="chip" data-text="こんにちは、あおいそら、あさです。やっとひとになれた、ふるれんじです。" data-preset="fullrange">あおいそら（フルレンジ）</span>
         <span class="chip" data-text="おかあさんにおこられながら、ふとんかぶって、はいしんしています。" data-preset="futon">深夜の布団配信ASMR</span>
-        <span class="chip" data-text="じゅうまんごくまんじゅうの、かぜです。">十万石まんじゅう</span>
+        <span class="chip" data-uta="1" data-text="よるのー、まどべでー、あくびしてー、しょうわのゆめよー" data-preset="showa0">♪ あくび子守唄（歌モード）</span>
       </div>
 
       <div class="grid">
@@ -145,24 +152,28 @@
           <select id="preset"></select>
         </div>
         <div>
-          <label>基本ピッチ (Base F0) <span id="v_f0" class="val">242 Hz</span></label>
-          <input type="range" id="s_f0" min="110" max="330" step="1" value="242" />
+          <label for="hmode">引越ジオメトリ</label>
+          <select id="hmode">
+            <option value="naname" selected>ナナメ回転 (子音0°→わたり45°→母音90°)</option>
+            <option value="tate">純タテ (90°周期ロック)</option>
+            <option value="yoko">ヨコのみ (単一周期移送)</option>
+          </select>
+        </div>
+        <div>
+          <label>アテンション温度 (ε) <span id="v_eps" class="val">0.095</span></label>
+          <input type="range" id="s_eps" min="0.005" max="0.600" step="0.005" value="0.095" />
+        </div>
+        <div>
+          <label>縦・斜め引越率 (tate) <span id="v_tate" class="val">0.78</span></label>
+          <input type="range" id="s_tate" min="0.00" max="0.92" step="0.02" value="0.78" />
+        </div>
+        <div>
+          <label>基本ピッチ (Base F0) <span id="v_f0" class="val">238 Hz</span></label>
+          <input type="range" id="s_f0" min="110" max="330" step="1" value="238" />
         </div>
         <div>
           <label>話す速さ (Speed) <span id="v_spd" class="val">1.00x</span></label>
           <input type="range" id="s_spd" min="0.65" max="1.55" step="0.05" value="1.00" />
-        </div>
-        <div>
-          <label>声門シルクLPF (fcGlot) <span id="v_fc" class="val">3100 Hz</span></label>
-          <input type="range" id="s_fc" min="950" max="4200" step="50" value="3100" />
-        </div>
-        <div>
-          <label>層化お裾分け数 (K-Fan) <span id="v_kfan" class="val">10</span></label>
-          <input type="range" id="s_kfan" min="1" max="16" step="1" value="10" />
-        </div>
-        <div>
-          <label>胸声の厚み (Chest Body) <span id="v_body" class="val">0.85</span></label>
-          <input type="range" id="s_body" min="0.00" max="1.50" step="0.05" value="0.85" />
         </div>
       </div>
 
@@ -173,31 +184,39 @@
       </div>
     </div>
 
-    <div class="card">
-      <label>出力波形 &amp; スペクトル包絡 (0.1 – 8 kHz)</label>
-      <canvas id="scope" width="880" height="170"></canvas>
+    <div class="viz-two">
+      <div class="card">
+        <label>出力時間波形</label>
+        <canvas id="scope" width="440" height="175"></canvas>
+      </div>
+      <div class="card">
+        <label>実測FFTスペクトル包絡 (0.1 – 8 kHz / ピンク帯＝外耳道共鳴帯)</label>
+        <canvas id="fftScope" width="440" height="175"></canvas>
+      </div>
     </div>
 
     <footer>
-      Pure ES Module (<code>src/hikkoshi.mjs</code>) · MIT License · <a href="./docs/omoroi.md">開発珍獣録 (omoroi.md)</a>
+      Pure ES Module (<code>src/hikkoshi.mjs</code> v0.2.0) · MIT License ·
+      <a href="./docs/hikkoshi_attention.md">引越アテンション設計メモ</a> ·
+      <a href="./docs/omoroi.md">開発珍獣録</a>
     </footer>
   </div>
 
   <script type="module">
-    import { synthesize, encodeWav, PRESETS } from "./src/hikkoshi.mjs";
+    import { synthesize, encodeWav, PRESETS, SR } from "./src/hikkoshi.mjs";
 
     const presetSel = document.getElementById("preset");
+    const hmodeSel = document.getElementById("hmode");
     const txtEl = document.getElementById("txt");
+    const sEps = document.getElementById("s_eps");
+    const sTate = document.getElementById("s_tate");
     const sF0 = document.getElementById("s_f0");
     const sSpd = document.getElementById("s_spd");
-    const sFc = document.getElementById("s_fc");
-    const sKfan = document.getElementById("s_kfan");
-    const sBody = document.getElementById("s_body");
     const btnPlay = document.getElementById("btnPlay");
     const btnDl = document.getElementById("btnDl");
     const statsEl = document.getElementById("stats");
     const canvas = document.getElementById("scope");
-    const ctx2d = canvas.getContext("2d");
+    const fftCanvas = document.getElementById("fftScope");
 
     for (const [k, p] of Object.entries(PRESETS)) {
       const opt = document.createElement("option");
@@ -207,55 +226,76 @@
     }
 
     function syncLabels() {
+      document.getElementById("v_eps").textContent = Number(sEps.value).toFixed(3);
+      document.getElementById("v_tate").textContent = Number(sTate.value).toFixed(2);
       document.getElementById("v_f0").textContent = `${sF0.value} Hz`;
       document.getElementById("v_spd").textContent = `${Number(sSpd.value).toFixed(2)}x`;
-      document.getElementById("v_fc").textContent = `${sFc.value} Hz`;
-      document.getElementById("v_kfan").textContent = sKfan.value;
-      document.getElementById("v_body").textContent = Number(sBody.value).toFixed(2);
     }
 
     function applyPresetToSliders(key) {
       const p = PRESETS[key];
       if (!p) return;
       sF0.value = p.baseF0;
-      sFc.value = p.fcGlot;
-      sKfan.value = p.kFan;
-      sBody.value = p.bodyGain;
+      sEps.value = Number.isFinite(p.eps) ? p.eps : 0.60;
+      sTate.value = p.tate ?? 0.0;
+      hmodeSel.value = p.hikkoshiMode || "naname";
       syncLabels();
     }
 
     presetSel.addEventListener("change", () => applyPresetToSliders(presetSel.value));
-    [sF0, sSpd, sFc, sKfan, sBody].forEach((el) => el.addEventListener("input", syncLabels));
-    applyPresetToSliders("fullrange");
+    [sEps, sTate, sF0, sSpd].forEach((el) => el.addEventListener("input", syncLabels));
+    presetSel.value = "showa0";
+    applyPresetToSliders("showa0");
 
     document.querySelectorAll(".chip").forEach((chip) => {
       chip.addEventListener("click", () => {
         txtEl.value = chip.dataset.text;
+        utaActive = chip.dataset.uta === "1";
         if (chip.dataset.preset) {
           presetSel.value = chip.dataset.preset;
           applyPresetToSliders(chip.dataset.preset);
         }
-        runSynthAndPlay();
+        runSynth(true);
       });
     });
 
-    let audioCtx = null;
-    let curSource = null;
-    let lastWavBlob = null;
+    function fftRadix2(re, im) {
+      const n = re.length;
+      for (let i = 1, j = 0; i < n; i++) {
+        let bit = n >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) {
+          let tr = re[i]; re[i] = re[j]; re[j] = tr;
+          let ti = im[i]; im[i] = im[j]; im[j] = ti;
+        }
+      }
+      for (let len = 2; len <= n; len <<= 1) {
+        const ang = (-2 * Math.PI) / len;
+        const wReL = Math.cos(ang), wImL = Math.sin(ang);
+        for (let i = 0; i < n; i += len) {
+          let wRe = 1, wIm = 0, half = len >> 1;
+          for (let j = 0; j < half; j++) {
+            const uRe = re[i + j], uIm = im[i + j];
+            const vRe = re[i + j + half] * wRe - im[i + j + half] * wIm;
+            const vIm = re[i + j + half] * wIm + im[i + j + half] * wRe;
+            re[i + j] = uRe + vRe; im[i + j] = uIm + vIm;
+            re[i + j + half] = uRe - vRe; im[i + j + half] = uIm - vIm;
+            const nw = wRe * wReL - wIm * wImL;
+            wIm = wRe * wImL + wIm * wReL; wRe = nw;
+          }
+        }
+      }
+    }
 
     function drawWaveform(samples) {
+      const ctx = canvas.getContext("2d");
       const W = canvas.width, H = canvas.height;
-      ctx2d.fillStyle = "#0b0e17";
-      ctx2d.fillRect(0, 0, W, H);
-      ctx2d.strokeStyle = "#1f2942";
-      ctx2d.beginPath();
-      ctx2d.moveTo(0, H / 2);
-      ctx2d.lineTo(W, H / 2);
-      ctx2d.stroke();
-
-      ctx2d.strokeStyle = "#7ce8ff";
-      ctx2d.lineWidth = 1.4;
-      ctx2d.beginPath();
+      ctx.fillStyle = "#0b0e17"; ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = "#1f2942";
+      ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
+      ctx.strokeStyle = "#ffb38a"; ctx.lineWidth = 1.3;
+      ctx.beginPath();
       const step = Math.max(1, Math.floor(samples.length / W));
       for (let x = 0; x < W; x++) {
         const idx = Math.min(samples.length - 1, x * step);
@@ -265,58 +305,119 @@
           if (v < mn) mn = v;
           if (v > mx) mx = v;
         }
-        const y1 = (0.5 - mx * 0.46) * H;
-        const y2 = (0.5 - mn * 0.46) * H;
-        ctx2d.moveTo(x, y1);
-        ctx2d.lineTo(x, y2);
+        ctx.moveTo(x, (0.5 - mx * 0.46) * H);
+        ctx.lineTo(x, (0.5 - mn * 0.46) * H);
       }
-      ctx2d.stroke();
+      ctx.stroke();
     }
 
-    function runSynthAndPlay() {
+    function drawSpectrum(samples) {
+      const ctx = fftCanvas.getContext("2d");
+      const W = fftCanvas.width, H = fftCanvas.height;
+      const padL = 32, padR = 10, padT = 14, padB = 22;
+      const pw = W - padL - padR, ph = H - padT - padB;
+      ctx.fillStyle = "#0b0e17"; ctx.fillRect(0, 0, W, H);
+
+      const nfft = 2048, half = nfft >> 1;
+      const psd = new Float64Array(half);
+      const re = new Float64Array(nfft), im = new Float64Array(nfft);
+      const stride = Math.max(1024, Math.floor((samples.length - nfft) / 24));
+      let frames = 0;
+      for (let s = 0; s + nfft <= samples.length; s += stride) {
+        let e = 0;
+        for (let i = 0; i < nfft; i++) {
+          const w = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (nfft - 1)));
+          re[i] = samples[s + i] * w; im[i] = 0; e += samples[s + i] * samples[s + i];
+        }
+        if (Math.sqrt(e / nfft) < 0.03) continue;
+        fftRadix2(re, im);
+        for (let k = 0; k < half; k++) psd[k] += re[k] * re[k] + im[k] * im[k];
+        frames++;
+      }
+      const db = new Float64Array(half);
+      for (let k = 0; k < half; k++) db[k] = 10 * Math.log10(psd[k] / Math.max(1, frames) + 1e-14);
+
+      const logMin = Math.log10(100), logMax = Math.log10(8000);
+      const xOfF = (f) => padL + ((Math.log10(f) - logMin) / (logMax - logMin)) * pw;
+      const yOfDb = (d) => padT + (1 - (Math.max(-25, Math.min(35, d)) + 25) / 60) * ph;
+
+      ctx.fillStyle = "rgba(244, 114, 182, 0.12)";
+      ctx.fillRect(xOfF(2400), padT, xOfF(4200) - xOfF(2400), ph);
+
+      ctx.strokeStyle = "#1c243b"; ctx.fillStyle = "#7f8db0"; ctx.font = "10px monospace";
+      [100, 250, 500, 1000, 2000, 4000, 8000].forEach((f) => {
+        const x = xOfF(f);
+        ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph); ctx.stroke();
+        ctx.fillText(f >= 1000 ? `${f / 1000}k` : `${f}`, x - 8, H - 6);
+      });
+
+      ctx.strokeStyle = "#7ce8ff"; ctx.lineWidth = 2.0; ctx.beginPath();
+      let st = false;
+      for (let k = 2; k < half; k++) {
+        const f = (k * SR) / nfft;
+        if (f < 100 || f > 8000) continue;
+        let sm = 0, c = 0;
+        for (let d = -4; d <= 4; d++) if (k + d >= 1 && k + d < half) { sm += db[k + d]; c++; }
+        const x = xOfF(f), y = yOfDb(sm / c);
+        if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    let audioCtx = null, curSource = null, lastWavBlob = null, utaActive = false;
+    const UTA_NOTES = [246.94,293.66,329.63,329.63, 369.99,329.63,293.66,246.94,246.94, 220.00,246.94,293.66,329.63,293.66,293.66, 329.63,329.63,293.66,246.94,220.00,261.63,246.94,246.94];
+    const UTA_BEATS = [1.0,1.0,1.2,1.8, 1.0,1.0,1.0,1.1,1.7, 0.9,0.9,1.0,1.0,1.1,1.8, 1.1,1.1,1.0,1.0,1.0,1.2,1.3,2.4];
+    txtEl.addEventListener("input", () => { utaActive = false; });
+
+    function runSynth(play) {
       try {
+        const isLegacy = presetSel.value === "legacy_v01";
         const t0 = performance.now();
         const res = synthesize(txtEl.value, {
           preset: presetSel.value,
+          hikkoshiMode: hmodeSel.value,
+          eps: isLegacy ? Infinity : Number(sEps.value),
+          tate: Number(sTate.value),
           baseF0: Number(sF0.value),
           speed: Number(sSpd.value),
-          fcGlot: Number(sFc.value),
-          kFan: Number(sKfan.value),
-          bodyGain: Number(sBody.value),
+          ...(utaActive ? { notes: UTA_NOTES, beats: UTA_BEATS, beatSec: 0.33 / Number(sSpd.value), wow: 0.08, fcGlot: 2580 } : {}),
         });
         const ms = performance.now() - t0;
-        const rtf = res.stats.durationSec / (ms / 1000);
-        statsEl.textContent = `${res.stats.durationSec.toFixed(2)}s audio in ${ms.toFixed(0)}ms (${rtf.toFixed(1)}x RT) | 保存誤差 ${res.stats.conservationErr.toExponential(1)}`;
+        const rtf = res.stats.durationSec / Math.max(0.001, ms / 1000);
+        statsEl.textContent = `${res.stats.durationSec.toFixed(2)}s in ${ms.toFixed(0)}ms (${rtf.toFixed(1)}x RT) | 台帳誤差 ${res.stats.ledgerRelErr.toExponential(1)}`;
 
         drawWaveform(res.samples);
-        const wavBytes = encodeWav(res.samples, res.sampleRate);
-        lastWavBlob = new Blob([wavBytes], { type: "audio/wav" });
+        drawSpectrum(res.samples);
+        lastWavBlob = new Blob([encodeWav(res.samples, res.sampleRate)], { type: "audio/wav" });
         btnDl.disabled = false;
 
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === "suspended") audioCtx.resume();
-        if (curSource) { try { curSource.stop(); } catch {} }
-
-        const buf = audioCtx.createBuffer(1, res.samples.length, res.sampleRate);
-        buf.getChannelData(0).set(res.samples);
-        const src = audioCtx.createBufferSource();
-        src.buffer = buf;
-        src.connect(audioCtx.destination);
-        src.start();
-        curSource = src;
+        if (play) {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          if (curSource) { try { curSource.stop(); } catch {} }
+          const buf = audioCtx.createBuffer(1, res.samples.length, res.sampleRate);
+          buf.getChannelData(0).set(res.samples);
+          const src = audioCtx.createBufferSource();
+          src.buffer = buf;
+          src.connect(audioCtx.destination);
+          src.start();
+          curSource = src;
+        }
       } catch (e) {
         statsEl.textContent = `Error: ${e.message}`;
       }
     }
 
-    btnPlay.addEventListener("click", runSynthAndPlay);
+    btnPlay.addEventListener("click", () => runSynth(true));
     btnDl.addEventListener("click", () => {
       if (!lastWavBlob) return;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(lastWavBlob);
-      a.download = `hikkoshi_${presetSel.value}.wav`;
+      a.download = `hikkoshi_v02_${presetSel.value}.wav`;
       a.click();
     });
+
+    runSynth(false);
   </script>
 </body>
 </html>

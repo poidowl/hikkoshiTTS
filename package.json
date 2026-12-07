@@ -1,7 +1,7 @@
 {
   "name": "hikkoshi-tts",
-  "version": "0.1.0",
-  "description": "Zero-oscillator, zero-dependency, mass-conserving white-noise Japanese speech synthesis engine",
+  "version": "0.2.0",
+  "description": "Zero-dependency, zero-weight, mass-conserving Transposed-Attention Japanese speech synthesis engine",
   "type": "module",
   "main": "./src/hikkoshi.mjs",
   "exports": "./src/hikkoshi.mjs",
@@ -17,7 +17,8 @@
   ],
   "scripts": {
     "start": "node cli.mjs",
-    "demo": "node cli.mjs \"こんにちは、あおいそら、あさです。\" -o out.wav",
+    "demo": "node cli.mjs \"わたし、にほんご、ちょっとしゃべれます。\" -p showa0 -o out.wav",
+    "uta": "node examples/akubi_uta.mjs",
     "album": "node examples/omoroi_album.mjs",
     "test": "node test/smoke.test.mjs"
   },
@@ -26,6 +27,8 @@
     "speech-synthesis",
     "japanese",
     "physical-modeling",
+    "transposed-attention",
+    "optimal-transport",
     "waveguide",
     "zero-dependency",
     "webaudio"
